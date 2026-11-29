@@ -146,6 +146,15 @@ SCRIPT = r"""
       tbody.appendChild(tr);
     });
     $("orders-count").textContent = shown + " / " + matched.length + "（共 " + allOrders.length + "）";
+    var sum = { awaiting: 0, received_unshipped: 0, shipped: 0 };
+    allOrders.forEach(function (r) {
+      if (r.payment_state !== "received") sum.awaiting += 1;
+      else if (r.fulfillment_state === "handed_off") sum.shipped += 1;
+      else sum.received_unshipped += 1;
+    });
+    $("orders-summary").textContent =
+      "待付款 " + sum.awaiting + " · 已到账未发货 " + sum.received_unshipped +
+      " · 已发货 " + sum.shipped;
     $("orders-page").textContent = "第 " + (page + 1) + " / " + pages + " 页";
     if (!allOrders.length) msg("暂无订单。");
   }
@@ -448,6 +457,7 @@ def render(tenant: str, api_base: str, title: str) -> str:
   <section class="card">
     <h2>订单</h2>
     <p class="hint">点击一行查看明细；登记到账需要凭据引用。</p>
+    <p class="hint" id="orders-summary"></p>
     <div class="row3" id="orders-tools">
       <div><label for="orders-q">搜索订单号</label><input id="orders-q" autocomplete="off"></div>
       <div><label for="orders-filter">筛选</label><select id="orders-filter">
