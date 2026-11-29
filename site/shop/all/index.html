@@ -19,13 +19,58 @@ a:hover{color:var(--accent);border-color:var(--accent)}
 .id{margin-left:auto;color:var(--ink2);font-size:12px;
 font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .empty{color:var(--ink2)}
+.filter{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.chip{padding:4px 10px;border:1px solid var(--rule);border-radius:999px;
+background:transparent;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer}
+.chip.on{border-color:var(--accent);color:var(--accent)}
 .note{margin-top:24px;color:var(--ink2);font-size:12.5px;
 border-top:1px solid var(--rule);padding-top:12px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </style></head><body><div class="wrap">
 <h1>全部商店</h1>
-<div class="sub">生成于 2026-11-29T17:50:42+00:00；只列当前可用的店。</div>
-<ul><li><a href="/shop/acme/">示例商店</a><span class="cats">饮品、耗材</span><span class="id">acme</span></li><li><a href="/shop/shop_example/">第二家店</a><span class="cats">饮品</span><span class="id">shop_example</span></li></ul>
+<div class="sub">生成于 2026-11-29T18:09:20+00:00；只列当前可用的店。</div>
+<div class="filter" id="cat-filter"></div>
+<ul id="shop-list"><li data-cats="饮品|耗材"><a href="/shop/acme/">示例商店</a><span class="cats">饮品、耗材</span><span class="id">acme</span></li><li data-cats="饮品"><a href="/shop/shop_example/">第二家店</a><span class="cats">饮品</span><span class="id">shop_example</span></li></ul>
+<p class="empty" id="none" hidden>没有匹配该类目的店。</p>
+<script>
+(function () {
+  var list = document.getElementById("shop-list");
+  var items = [].slice.call(list.children);
+  var cats = [];
+  items.forEach(function (li) {
+    (li.getAttribute("data-cats") || "").split("|").forEach(function (c) {
+      if (c && cats.indexOf(c) === -1) cats.push(c);
+    });
+  });
+  var box = document.getElementById("cat-filter");
+  if (!cats.length) return;
+  var all = document.createElement("button");
+  all.type = "button"; all.className = "chip on"; all.textContent = "全部";
+  box.appendChild(all);
+  var none = document.getElementById("none");
+  function apply(cat) {
+    var shown = 0;
+    items.forEach(function (li) {
+      var ok = !cat || (li.getAttribute("data-cats") || "").split("|").indexOf(cat) !== -1;
+      li.hidden = !ok; if (ok) shown += 1;
+    });
+    none.hidden = shown !== 0;
+  }
+  cats.forEach(function (cat) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = cat;
+    b.addEventListener("click", function () {
+      [].slice.call(box.children).forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on"); apply(cat);
+    });
+    box.appendChild(b);
+  });
+  all.addEventListener("click", function () {
+    [].slice.call(box.children).forEach(function (x) { x.classList.remove("on"); });
+    all.classList.add("on"); apply("");
+  });
+})();
+</script>
 <p class="note">本页是店索引的静态视图，不含商品与价格；点进各店查看。店内的下单、付款与
 查单各自独立，钱进各店自有账户。</p>
 </div></body></html>

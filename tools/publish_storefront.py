@@ -115,11 +115,91 @@ def write_index(rows: list[dict]) -> Path:
     return target
 
 
-def render_stores_page(rows: list[dict], generated_at: str) -> str:
-    """公开的店目录页（人类可读）：只列本次可用的店，指向各自地址。
+STORES_SCRIPT = """
+<script>
+(function () {
+  var list = document.getElementById("shop-list");
+  var items = [].slice.call(list.children);
+  var cats = [];
+  items.forEach(function (li) {
+    (li.getAttribute("data-cats") || "").split("|").forEach(function (c) {
+      if (c && cats.indexOf(c) === -1) cats.push(c);
+    });
+  });
+  var box = document.getElementById("cat-filter");
+  if (!cats.length) return;
+  var all = document.createElement("button");
+  all.type = "button"; all.className = "chip on"; all.textContent = "全部";
+  box.appendChild(all);
+  var none = document.getElementById("none");
+  function apply(cat) {
+    var shown = 0;
+    items.forEach(function (li) {
+      var ok = !cat || (li.getAttribute("data-cats") || "").split("|").indexOf(cat) !== -1;
+      li.hidden = !ok; if (ok) shown += 1;
+    });
+    none.hidden = shown !== 0;
+  }
+  cats.forEach(function (cat) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = cat;
+    b.addEventListener("click", function () {
+      [].slice.call(box.children).forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on"); apply(cat);
+    });
+    box.appendChild(b);
+  });
+  all.addEventListener("click", function () {
+    [].slice.call(box.children).forEach(function (x) { x.classList.remove("on"); });
+    all.classList.add("on"); apply("");
+  });
+})();
+</script>
+"""
 
-    不重复商品数据、不做搜索——它只是索引的 HTML 视图；店内的浏览仍回各店页面。
-    """
+STORES_TEMPLATE = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全部商店</title>
+<meta name="description" content="在册且当前可用的商店列表">
+<style>
+:root{--paper:#f4efe3;--ink:#1f1a16;--ink2:#5a524a;--rule:#cbbfae;--accent:#8e2b24;
+--serif:"Source Han Serif SC","Noto Serif SC",Songti SC,STSong,SimSun,Georgia,serif;
+--sans:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 var(--sans)}
+.wrap{max-width:760px;margin:0 auto;padding:32px 20px 64px}
+h1{font:600 28px/1.25 var(--serif);margin:0 0 6px}
+.sub{color:var(--ink2);font-size:14px;margin-bottom:20px}
+ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+li{display:flex;gap:12px;align-items:baseline;padding:12px 4px;
+border-bottom:1px solid var(--rule);flex-wrap:wrap}
+a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}
+a:hover{color:var(--accent);border-color:var(--accent)}
+.cats{color:var(--ink2);font-size:13px}
+.id{margin-left:auto;color:var(--ink2);font-size:12px;
+font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.empty{color:var(--ink2)}
+.filter{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.chip{padding:4px 10px;border:1px solid var(--rule);border-radius:999px;
+background:transparent;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer}
+.chip.on{border-color:var(--accent);color:var(--accent)}
+.note{margin-top:24px;color:var(--ink2);font-size:12.5px;
+border-top:1px solid var(--rule);padding-top:12px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+</style></head><body><div class="wrap">
+<h1>全部商店</h1>
+<div class="sub">生成于 __GENERATED__；只列当前可用的店。</div>
+<div class="filter" id="cat-filter"></div>
+<ul id="shop-list">__ITEMS__</ul>
+<p class="empty" id="none" hidden>没有匹配该类目的店。</p>
+__SCRIPT__
+<p class="note">本页是店索引的静态视图，不含商品与价格；点进各店查看。店内的下单、付款与
+查单各自独立，钱进各店自有账户。</p>
+</div></body></html>
+"""
+
+
+def render_stores_page(rows: list[dict], generated_at: str) -> str:
+    """公开的店目录页（人类可读）：只列本次可用的店，指向各自地址。"""
     import html as _html
 
     esc = lambda v: _html.escape(str(v or ""))  # noqa: E731
@@ -127,43 +207,16 @@ def render_stores_page(rows: list[dict], generated_at: str) -> str:
     for shop in rows:
         cats = "、".join(shop.get("categories") or [])
         items.append(
-            f'<li><a href="{esc(shop["url"])}">{esc(shop.get("title") or shop["tenant"])}</a>'
+            f'<li data-cats="{esc("|".join(shop.get("categories") or []))}">'
+            f'<a href="{esc(shop["url"])}">{esc(shop.get("title") or shop["tenant"])}</a>'
             + (f'<span class="cats">{esc(cats)}</span>' if cats else "")
             + f'<span class="id">{esc(shop["tenant"])}</span></li>')
     if not items:
         items.append('<li class="empty">当前没有可用的店（索引为空或全部未发布）。</li>')
-    return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>全部商店</title>
-<meta name="description" content="在册且当前可用的商店列表">
-<style>
-:root{{--paper:#f4efe3;--ink:#1f1a16;--ink2:#5a524a;--rule:#cbbfae;--accent:#8e2b24;
---serif:"Source Han Serif SC","Noto Serif SC",Songti SC,STSong,SimSun,Georgia,serif;
---sans:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}}
-body{{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 var(--sans)}}
-.wrap{{max-width:760px;margin:0 auto;padding:32px 20px 64px}}
-h1{{font:600 28px/1.25 var(--serif);margin:0 0 6px}}
-.sub{{color:var(--ink2);font-size:14px;margin-bottom:20px}}
-ul{{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}}
-li{{display:flex;gap:12px;align-items:baseline;padding:12px 4px;
-border-bottom:1px solid var(--rule);flex-wrap:wrap}}
-a{{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}}
-a:hover{{color:var(--accent);border-color:var(--accent)}}
-.cats{{color:var(--ink2);font-size:13px}}
-.id{{margin-left:auto;color:var(--ink2);font-size:12px;
-font-family:ui-monospace,SFMono-Regular,Menlo,monospace}}
-.empty{{color:var(--ink2)}}
-.note{{margin-top:24px;color:var(--ink2);font-size:12.5px;
-border-top:1px solid var(--rule);padding-top:12px}}
-:focus-visible{{outline:2px solid var(--accent);outline-offset:3px}}
-</style></head><body><div class="wrap">
-<h1>全部商店</h1>
-<div class="sub">生成于 {esc(generated_at)}；只列当前可用的店。</div>
-<ul>{''.join(items)}</ul>
-<p class="note">本页是店索引的静态视图，不含商品与价格；点进各店查看。店内的下单、付款与
-查单各自独立，钱进各店自有账户。</p>
-</div></body></html>
-"""
+    return (STORES_TEMPLATE
+            .replace("__ITEMS__", "".join(items))
+            .replace("__GENERATED__", esc(generated_at))
+            .replace("__SCRIPT__", STORES_SCRIPT.strip()))
 
 
 def publish_index() -> int:

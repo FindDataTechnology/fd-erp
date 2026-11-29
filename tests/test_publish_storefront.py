@@ -108,6 +108,6 @@ def test_stores_page_lists_available_and_empty():
         {"tenant": "b<script>", "title": "<b>", "url": "/shop/b/", "categories": []},
     ], "2026-11-30T00:00:00+00:00")
     assert 'href="/shop/a/"' in page and "A 店" in page
-    assert "<script>" not in page and "&lt;b&gt;" in page      # 转义
+    assert "&lt;b&gt;" in page and "b&lt;script&gt;" in page    # 值被转义（script 标签本身合法）
     empty = ps.render_stores_page([], "t")
     assert "当前没有可用的店" in empty

@@ -302,6 +302,28 @@ SCRIPT = r"""
       }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
   }
 
+  function exportCsv() {
+    var q = ($("orders-q").value || "").trim().toLowerCase();
+    var filter = $("orders-filter").value;
+    var rows = allOrders.filter(function (r) { return orderMatches(r, q, filter); });
+    var head = ["order_ref", "ordered_at", "amount_total", "currency",
+                "payment_state", "fulfillment_state"];
+    var lines = [head.join(",")];
+    rows.forEach(function (r) {
+      lines.push([r.order_ref, r.ordered_at || "", r.amount_total, r.currency,
+                  r.payment_state, r.fulfillment_state].map(function (v) {
+        var s = String(v === undefined || v === null ? "" : v);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(","));
+    });
+    var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "orders-" + tenant + "-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+    msg("已导出 " + rows.length + " 行 CSV。");
+  }
   function batchConfirm() {
     var picked = [].slice.call(document.querySelectorAll("#orders-body input[type=checkbox]:checked"))
       .map(function (b) { return b.value; });
@@ -324,6 +346,7 @@ SCRIPT = r"""
   }
   $("login-btn").addEventListener("click", login);
   $("batch-confirm").addEventListener("click", batchConfirm);
+  $("export-csv").addEventListener("click", exportCsv);
   $("orders-q").addEventListener("input", function () { page = 0; renderOrders(); });
   $("orders-filter").addEventListener("change", function () { page = 0; renderOrders(); });
   $("orders-from").addEventListener("change", function () { page = 0; renderOrders(); });
@@ -398,6 +421,7 @@ def render(tenant: str, api_base: str, title: str) -> str:
       <div><label>&nbsp;</label><span class="hint" id="orders-page"></span></div>
     </div>
     <p><button type="button" class="ghost" id="batch-confirm">批量确认所选（仅已到账）</button>
+       <button type="button" class="ghost" id="export-csv">导出 CSV（当前筛选）</button>
        <span class="hint" id="batch-result"></span></p>
     <table><thead><tr><th scope="col">选</th><th scope="col">订单号</th><th scope="col">日期</th>
       <th scope="col">金额</th><th scope="col">到账</th><th scope="col">履约</th></tr></thead>
