@@ -139,7 +139,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
-    result = verify(args.base, args.tenant)
+    if not args.merchant_token:
+        raise SystemExit("判不出：缺商家令牌（--merchant-token 或 ERP_MERCHANT_TOKEN）")
+    result = verify(args.base, args.tenant, args.merchant_token)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=1))
     else:

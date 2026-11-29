@@ -1,11 +1,18 @@
 {
   "schema": "erp-storefront-snapshot/v1",
-  "as_of": "2026-11-24T23:35:45+00:00",
+  "as_of": "2026-11-29T13:55:19+00:00",
   "tenant": "acme",
   "api_base": "https://erp.finddatatech.cloud/shop-api",
   "shop": {
     "title": "网上商店",
     "note": ""
+  },
+  "payment": {
+    "available": true,
+    "settlement": "offline_transfer",
+    "payee": "商家自有银行账户（到账后由商家后台人工确认）",
+    "note": "钱进商家自有账户；平台不经手资金",
+    "instructions": "请向上述收款账户转账，转账备注填写订单号；付款后凭订单号在店面查询到账状态。"
   },
   "available": true,
   "products": [
