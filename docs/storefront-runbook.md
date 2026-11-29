@@ -143,7 +143,12 @@ python3 fd-erp/tools/gen_storefront.py --check
 
 ```bash
 # 部署：静态产物整目录同步（含任何子目录，别只传 index.html）
-rsync -az fd-erp/site/shop/ <web-host>:/opt/fd/shop/
+# 现役落点：cheap1:/opt/fd/erp/site/shop（Caddy 静态目录，与 ERP 独立站同根）
+rsync -az fd-erp/site/shop/ cheap1:/opt/fd/erp/site/shop/
+
+# 同源 API 反代（页面表单打 /shop-api/*）：cheap1 Caddy 的 erp.finddatatech.cloud 块
+#   handle /shop-api/* { uri strip_prefix /shop-api; reverse_proxy 100.64.0.13:31918 }
+# 源 fd-deploy 主机停机后该路曾整体 404；改指 cheap 集群 ERP API NodePort 31918。
 # 域名 / TLS：与既有站点同法（边缘 WAF 终止 TLS，源站只提供 :80）
 
 # 回滚 = 撤部署，不涉及数据删除：
@@ -168,5 +173,7 @@ rsync -az fd-erp/site/shop/ <web-host>:/opt/fd/shop/
 - **限流是进程内的**（按来源地址滑动窗）。多副本时各进程各计，实际上限 = 副本数 × 120/分钟；
   正式接管方应是边缘层。见 `storefront.py` 的 `_RATE_BUCKETS` 注释。
 - **下单幂等表也是进程内的**（`_ORDER_IDEMPOTENCY`）。多副本部署前必须换成共享存储。
-- 在线支付通道本版未接：首版只做「线下转账 + 商家人工确认到账」。
+- 在线支付通道仍为条件性：PayPal 需真实商户号（未接时 NOT_WIRED）；默认演示走
+  租户声明的线下转账（`ERP_STOREFRONT_SETTLEMENT`/`ERP_STOREFRONT_PAYEE`）。
+- 商家动作要商家令牌（`ERP_MERCHANT_TOKEN`）；未配置时商家路由 503（fail-closed）。
 - 店面 UI 是单页静态（无购物车持久化、无会员）：下单靠页面直接 POST API。
