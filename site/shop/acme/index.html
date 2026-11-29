@@ -1,0 +1,536 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>示例商店</title><style>
+:root{--paper:#f4efe3;--ink:#1f1a16;--ink2:#4a453f;
+--ink3:#5b564f;--rule:#cec9be;
+--accent:#8e2b24;--gap:22px;--pad:16px 18px 20px;--fs:14.5px;
+--serif:"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--font-body:"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;}
+*{box-sizing:border-box;}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+font:400 16px/1.7 var(--font-body);}
+::selection{background:var(--accent);color:var(--paper)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;left:-9999px}
+.skip:focus{left:16px;top:12px;z-index:9;background:var(--paper);
+padding:8px 12px;border:1px solid var(--ink)}
+.wrap{max-width:960px;margin:0 auto;padding:32px 20px 64px;}
+header{border-bottom:1px solid var(--rule);padding-bottom:20px;margin-bottom:28px;}
+h1{font-size:28px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+.sub{color:var(--ink3);font-size:14px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+gap:var(--gap);}
+.card{border:1px solid var(--rule);border-radius:3px;background:color-mix(in srgb,var(--paper) 55%,#fff);
+overflow:hidden;}
+.card img{width:100%;height:170px;object-fit:cover;display:block;
+background:color-mix(in srgb,var(--rule) 60%,var(--paper));}
+.card .body{padding:var(--pad);}
+.card h2{font-size:16px;font-weight:600;margin:0 0 4px;}
+.card .cat{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}
+.price{margin-top:10px;font-family:var(--mono);font-size:18px;color:var(--accent);
+font-variant-numeric:tabular-nums lining-nums;}
+.price small{font-size:12px;color:var(--ink3);margin-left:6px;}
+.card button{margin-top:12px;width:100%;padding:9px 12px;
+border:1px solid var(--accent);border-radius:2px;background:var(--accent);
+color:var(--paper);font:inherit;font-size:14px;cursor:pointer;}
+.card button:hover{filter:brightness(1.08)}
+.card button:disabled{opacity:.5;cursor:default;}
+.order{border:1px solid var(--rule);border-radius:3px;
+background:color-mix(in srgb,var(--paper) 55%,#fff);padding:20px;margin-top:28px;}
+.order h2{font-size:18px;margin:0 0 4px;}
+.order .hint{color:var(--ink3);font-size:13px;margin-bottom:14px;}
+.order label{display:block;margin:10px 0 4px;font-size:13px;color:var(--ink2);}
+.order input{width:100%;padding:8px 10px;border:1px solid var(--rule);
+border-radius:2px;font:inherit;font-size:var(--fs);background:var(--paper);
+color:var(--ink);}
+.order .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.order button{margin-top:16px;padding:10px 18px;border:1px solid var(--accent);
+border-radius:2px;background:var(--accent);color:var(--paper);font:inherit;
+cursor:pointer;}
+#order-result,#status-result{margin-top:16px;font-size:14px;white-space:pre-wrap;}
+.err{color:#8e2b24;}
+.ok{color:var(--ink2);}
+.empty{border:1px dashed var(--rule);border-radius:3px;padding:40px 20px;
+text-align:center;color:var(--ink3);}
+.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:8px;}
+.note{margin-top:28px;font-size:12.5px;color:var(--ink3);
+border-top:1px solid var(--rule);padding-top:14px;}
+.sr-only{position:absolute;left:-9999px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;}
+.tools input[type="search"]{flex:1 1 240px;padding:8px 10px;border:1px solid var(--rule);
+border-radius:2px;font:inherit;font-size:var(--fs);background:color-mix(in srgb,var(--paper) 60%,#fff);color:var(--ink);}
+.chips{display:flex;flex-wrap:wrap;gap:6px;}
+.chip{padding:4px 10px;border:1px solid var(--rule);border-radius:999px;
+background:transparent;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;}
+.chip.is-on{border-color:var(--accent);color:var(--accent);}
+.linklike{background:none;border:0;padding:0;color:var(--accent);font:inherit;
+font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+.cart-lines,.recent-list{list-style:none;margin:8px 0 14px;padding:0;}
+.cart-line{display:grid;grid-template-columns:1fr 72px auto auto;gap:10px;align-items:center;
+padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px;}
+.cart-line input{width:64px;padding:4px 6px;border:1px solid var(--rule);border-radius:2px;
+font:inherit;background:var(--paper);color:var(--ink);}
+.cart-price{font-family:var(--mono);font-variant-numeric:tabular-nums lining-nums;color:var(--ink2);}
+.recent-list li{padding:4px 0;}
+details.direct{margin-top:14px;border-top:1px dashed var(--rule);padding-top:10px;}
+details.direct summary{cursor:pointer;font-size:13px;color:var(--ink2);}
+table.olines{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;}
+table.olines th,table.olines td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);}
+table.olines th{font-weight:600;color:var(--ink2);}
+table.olines td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums;}
+table.olines td:nth-child(3),table.olines td:nth-child(4){text-align:right;
+font-family:var(--mono);font-variant-numeric:tabular-nums lining-nums;}
+[hidden]{display:none!important}
+@media (max-width:520px){.order .row{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;
+animation:none!important}}
+/* ---- 预设世界：同一骨架，不同店脸 ---- */
+body.preset-wholesale .grid{grid-template-columns:1fr;gap:0;border-top:1px solid var(--ink);}
+body.preset-wholesale .card{display:grid;grid-template-columns:1fr auto;
+border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;
+padding:14px 4px;align-items:center;}
+body.preset-wholesale .card .body{display:contents;}
+body.preset-wholesale .card h2{grid-column:1;}
+body.preset-wholesale .card .cat{grid-column:1;grid-row:2;}
+body.preset-wholesale .price{grid-column:2;grid-row:1;margin:0;
+font-size:22px;text-align:right;}
+body.preset-wholesale .card button{grid-column:2;grid-row:2;width:auto;
+margin:6px 0 0;padding:4px 10px;font-size:13px;background:transparent;
+color:var(--accent);border:1px solid var(--accent);}
+body.preset-corner-shop .card{border:1px solid var(--rule);border-radius:6px;
+box-shadow:0 1px 0 var(--rule);}
+body.preset-corner-shop .price{display:inline-block;background:var(--accent);
+color:var(--paper);padding:2px 10px;border-radius:999px;font-size:16px;}
+body.preset-corner-shop .price small{color:var(--paper);}
+body.preset-market .card{border-top:6px solid var(--accent);border-radius:2px;}
+body.preset-market .card h2{font-family:var(--serif);font-size:19px;}
+body.preset-market .price{font-family:var(--serif);font-size:30px;letter-spacing:-.01em;}
+body.preset-market .cat{text-transform:uppercase;}
+</style></head>
+<body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="acme"><a class="skip" href="#order-form">跳到主内容</a><div class="wrap">
+<header>
+<h1>示例商店</h1>
+<div class="sub"></div><span class="sub">数据期 2026-11-29</span>
+</header>
+<noscript><style>.js-only{display:none}</style><p class="note">本页需要启用脚本才能加入购物车、提交订单与查询订单；当前仍可查看商品与价格。请开启脚本后重试。</p></noscript>
+<div class="tools" id="filter-bar">
+<label class="sr-only" for="filter-q">搜索商品</label>
+<input id="filter-q" type="search" placeholder="搜索商品名或类目" autocomplete="off">
+<div class="chips"><button type="button" class="chip is-on" data-cat="">全部</button><button type="button" class="chip" data-cat="饮品">饮品</button><button type="button" class="chip" data-cat="耗材">耗材</button></div>
+</div>
+<div class="grid" id="product-grid">
+<article class="card" data-product="SKU-DEMO-001" data-name="矿泉水 550ml" data-category="饮品" data-price="128" data-currency="CNY">
+<div class="body"><h2>矿泉水 550ml</h2><span class="cat">饮品</span><div class="price">128<small>CNY</small></div><button type="button" data-add="SKU-DEMO-001">加入</button></div>
+</article>
+<article class="card" data-product="SKU-DEMO-002" data-name="苏打水 380ml" data-category="饮品" data-price="66" data-currency="CNY">
+<div class="body"><h2>苏打水 380ml</h2><span class="cat">饮品</span><div class="price">66<small>CNY</small></div><button type="button" data-add="SKU-DEMO-002">加入</button></div>
+</article>
+<article class="card" data-product="SKU-DEMO-003" data-name="纸杯 200 只" data-category="耗材" data-price="299" data-currency="CNY">
+<div class="body"><h2>纸杯 200 只</h2><span class="cat">耗材</span><div class="price">299<small>CNY</small></div><button type="button" data-add="SKU-DEMO-003">加入</button></div>
+</article>
+</div>
+<p class="empty" id="filter-empty" hidden>无匹配商品。<button type="button" id="filter-clear" class="linklike">清除筛选</button></p>
+
+<section class="order js-only" id="cart-section">
+  <h2>购物车</h2>
+  <p class="hint">购物车只在本机浏览器保存商品与数量；收货信息只在提交时发给本店。</p>
+  <ul class="cart-lines" id="cart-lines"></ul>
+  <p class="hint" id="cart-empty">购物车是空的——在上方商品中「加入」，或使用下面的单行直填。</p>
+  <button type="button" id="cart-clear" class="linklike" hidden>清空购物车</button>
+</section>
+
+
+<form class="order js-only" id="order-form">
+  <h2>下单</h2>
+  <div class="hint">预付单：钱进本店自有账户，平台不经手资金。金额以下单结果为准。</div>
+  <div class="row">
+    <div><label for="ship-name">收货人</label><input id="ship-name" name="name" required></div>
+    <div><label for="ship-phone">联系电话</label><input id="ship-phone" name="phone" required></div>
+  </div>
+  <label for="ship-address">收货地址</label><input id="ship-address" name="address">
+  <details class="direct">
+    <summary>单行直填（购物车为空时使用）</summary>
+    <div class="row">
+      <div><label for="line-code">商品编码</label><input id="line-code" name="code"></div>
+      <div><label for="line-qty">数量</label><input id="line-qty" name="qty" type="number"
+        min="1" max="999" value="1"></div>
+    </div>
+  </details>
+  <button type="submit" id="order-submit">提交订单</button>
+  <div id="order-result" role="status" aria-live="polite"></div>
+  <button type="button" id="copy-link" class="linklike" hidden>复制查单链接</button>
+</form>
+
+
+<section class="order" id="payment">
+  <h2>付款</h2>
+<p>收款方式：offline_transfer</p><p>收款去向：商家自有银行账户（到账后由商家后台人工确认）</p><p class="hint">请向上述收款账户转账，转账备注填写订单号；付款后凭订单号在店面查询到账状态。</p>
+</section>
+<section class="order js-only" id="recent-section" hidden>
+  <h2>最近订单</h2>
+  <p class="hint">只在本机保存订单号，便于回访查询。</p>
+  <ul class="recent-list" id="recent-list"></ul>
+  <button type="button" id="recent-clear" class="linklike">清除本地记录</button>
+</section>
+<form class="order js-only" id="status-form">
+  <h2>查询订单</h2>
+  <div class="hint">输入下单时得到的订单号，查看到账与履约状态。</div>
+  <label for="status-ref">订单号</label><input id="status-ref" name="ref"
+    autocomplete="off" required>
+  <button type="submit" id="status-submit">查询</button>
+  <div id="status-result" role="status" aria-live="polite"></div>
+</form>
+
+
+<script>
+(function () {
+  var API = (document.body.dataset.api || "").replace(/\/+$/, "");
+  var tenant = document.body.dataset.tenant || "";
+  var $ = function (id) { return document.getElementById(id); };
+  var REF_RE = /^SO-[0-9A-F]{10}$/;
+  var QTY_MAX = 999;
+
+  function storeKey(kind) { return "shop:" + tenant + ":" + kind + ":v1"; }
+  function readStore(kind) {
+    try {
+      var raw = localStorage.getItem(storeKey(kind));
+      var val = raw ? JSON.parse(raw) : null;
+      return val;
+    } catch (e) { return null; }
+  }
+  function writeStore(kind, val) {
+    try { localStorage.setItem(storeKey(kind), JSON.stringify(val)); return true; }
+    catch (e) { return false; }
+  }
+
+  // ---- 商品数据（只来自静态快照）----
+  var cards = [].slice.call(document.querySelectorAll("#product-grid .card"));
+  var catalog = {};
+  cards.forEach(function (c) {
+    catalog[c.dataset.product] = {
+      name: c.dataset.name || c.dataset.product,
+      category: c.dataset.category || "",
+      price: c.dataset.price || "",
+      currency: c.dataset.currency || ""
+    };
+  });
+
+  // ---- 过滤 ----
+  var q = $("filter-q"), chips = [].slice.call(document.querySelectorAll(".chip"));
+  var emptyNote = $("filter-empty");
+  var activeCat = "";
+  function applyFilter() {
+    var needle = (q ? q.value : "").trim().toLowerCase();
+    var shown = 0;
+    cards.forEach(function (c) {
+      var okCat = !activeCat || c.dataset.category === activeCat;
+      var hay = ((c.dataset.name || "") + " " + (c.dataset.category || "")).toLowerCase();
+      var ok = okCat && (!needle || hay.indexOf(needle) !== -1);
+      c.hidden = !ok;
+      if (ok) shown += 1;
+    });
+    if (emptyNote) emptyNote.hidden = shown !== 0 || cards.length === 0;
+  }
+  if (q) q.addEventListener("input", applyFilter);
+  chips.forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      activeCat = chip.dataset.cat || "";
+      chips.forEach(function (c) { c.classList.toggle("is-on", c === chip); });
+      applyFilter();
+    });
+  });
+  var filterClear = $("filter-clear");
+  if (filterClear) filterClear.addEventListener("click", function () {
+    if (q) q.value = ""; activeCat = "";
+    chips.forEach(function (c) { c.classList.toggle("is-on", !c.dataset.cat); });
+    applyFilter();
+  });
+
+  // ---- 购物车（只存商品与数量）----
+  var cart = readStore("cart");
+  if (!Array.isArray(cart)) cart = [];
+  cart = cart.filter(function (l) {
+    return l && catalog[l.productId] &&
+      typeof l.qty === "number" && l.qty >= 1 && l.qty <= QTY_MAX;
+  });
+  var cartList = $("cart-lines"), cartEmpty = $("cart-empty"), cartClear = $("cart-clear");
+  function persistCart() { writeStore("cart", cart); }
+  function renderCart() {
+    if (!cartList) return;
+    cartList.textContent = "";
+    cart.forEach(function (line) {
+      var item = catalog[line.productId];
+      var li = document.createElement("li");
+      li.className = "cart-line";
+      var name = document.createElement("span");
+      name.className = "cart-name";
+      name.textContent = item.name;
+      var qty = document.createElement("input");
+      qty.type = "number"; qty.min = "1"; qty.max = String(QTY_MAX);
+      qty.value = String(line.qty);
+      qty.setAttribute("aria-label", item.name + " 数量");
+      qty.addEventListener("change", function () {
+        var v = parseInt(qty.value, 10);
+        if (!v || v < 1) v = 1;
+        if (v > QTY_MAX) v = QTY_MAX;
+        line.qty = v; persistCart(); renderCart();
+      });
+      var price = document.createElement("span");
+      price.className = "cart-price";
+      price.textContent = item.price + " " + item.currency;
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "linklike"; del.textContent = "删除";
+      del.addEventListener("click", function () {
+        cart = cart.filter(function (l) { return l !== line; });
+        persistCart(); renderCart();
+      });
+      li.appendChild(name); li.appendChild(qty); li.appendChild(price); li.appendChild(del);
+      cartList.appendChild(li);
+    });
+    if (cartEmpty) cartEmpty.hidden = cart.length !== 0;
+    if (cartClear) cartClear.hidden = cart.length === 0;
+  }
+  function addToCart(id) {
+    if (!catalog[id]) return;
+    var hit = cart.filter(function (l) { return l.productId === id; })[0];
+    if (hit) { hit.qty = Math.min(QTY_MAX, hit.qty + 1); }
+    else { cart.push({ productId: id, qty: 1 }); }
+    persistCart(); renderCart();
+  }
+  [].slice.call(document.querySelectorAll("[data-add]")).forEach(function (btn) {
+    btn.addEventListener("click", function () { addToCart(btn.getAttribute("data-add")); });
+  });
+  if (cartClear) cartClear.addEventListener("click", function () {
+    cart = []; persistCart(); renderCart();
+  });
+
+  // ---- 最近订单（只存单号与时间，按店隔离靠 storeKey）----
+  var RECENT_MAX = 5;
+  var recent = readStore("orders");
+  if (!Array.isArray(recent)) recent = [];
+  recent = recent.filter(function (r) {
+    return r && REF_RE.test(String(r.order_ref || ""));
+  }).slice(0, RECENT_MAX);
+  var recentSection = $("recent-section"), recentList = $("recent-list");
+  function renderRecent() {
+    if (!recentList || !recentSection) return;
+    recentList.textContent = "";
+    recent.forEach(function (r) {
+      var li = document.createElement("li");
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "linklike";
+      btn.textContent = r.order_ref;
+      btn.addEventListener("click", function () { queryOrder(r.order_ref); });
+      li.appendChild(btn);
+      recentList.appendChild(li);
+    });
+    recentSection.hidden = recent.length === 0;
+  }
+  function rememberOrder(ref) {
+    recent = [{ order_ref: ref, at: new Date().toISOString() }].concat(
+      recent.filter(function (r) { return r.order_ref !== ref; })).slice(0, RECENT_MAX);
+    writeStore("orders", recent); renderRecent();
+  }
+  var recentClear = $("recent-clear");
+  if (recentClear) recentClear.addEventListener("click", function () {
+    recent = []; writeStore("orders", recent); renderRecent();
+  });
+
+  // ---- 查单（含深链）----
+  function queryOrder(ref) {
+    var input = $("status-ref"), out = $("status-result");
+    if (!input || !out) return;
+    input.value = ref;
+    if (!REF_RE.test(ref)) { out.className = "err"; out.textContent = "订单号格式不正确。"; return; }
+    if (!API || !tenant) { out.className = "err"; out.textContent = "本页未配置店面接口地址。"; return; }
+    out.className = ""; out.textContent = "查询中…";
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders/" + encodeURIComponent(ref))
+      .then(function (res) { return res.json().then(function (b) { return [res, b]; }); })
+      .then(function (pair) {
+        var res = pair[0], body = pair[1];
+        if (!res.ok || !body.ok) {
+          var err = (body && body.error) || {};
+          out.className = "err"; out.textContent = "未找到：" + (err.message || res.status);
+          return;
+        }
+        var d = body.data;
+        out.className = "ok";
+        out.textContent = "";
+        var head = document.createElement("p");
+        head.textContent = "订单 " + d.order_ref + "：" +
+          (d.payment_state === "received" ? "已到账" : "待付款") +
+          (d.status === "confirmed" ? "，已确认履约" : "，待商家确认") +
+          "；金额 " + d.amount_total + " " + d.currency;
+        out.appendChild(head);
+        if (d.lines && d.lines.length) {
+          var table = document.createElement("table");
+          table.className = "olines";
+          var thead = document.createElement("thead");
+          thead.innerHTML = "<tr><th scope='col'>商品</th><th scope='col'>数量</th>" +
+            "<th scope='col'>单价</th><th scope='col'>小计</th></tr>";
+          table.appendChild(thead);
+          var tbody = document.createElement("tbody");
+          d.lines.forEach(function (ln) {
+            var item = catalog[ln.product];
+            var tr = document.createElement("tr");
+            [item ? item.name : ln.product, String(ln.qty), ln.unit_price + " " + ln.currency,
+             ln.line_total + " " + ln.currency].forEach(function (v) {
+              var td = document.createElement("td");
+              td.textContent = v;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody);
+          out.appendChild(table);
+        }
+      })
+      .catch(function (e) {
+        out.className = "err"; out.textContent = "网络错误：" + (e && e.message ? e.message : e);
+      });
+  }
+  var statusForm = $("status-form");
+  if (statusForm) statusForm.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    queryOrder(($("status-ref").value || "").trim());
+  });
+
+  // ---- 下单（购物车多行优先；空车时单行直填）----
+  var orderForm = $("order-form"), orderOut = $("order-result");
+  var copyBtn = $("copy-link"), lastRef = "";
+  function orderLines() {
+    if (cart.length) return cart.map(function (l) { return { productId: l.productId, qty: l.qty }; });
+    var code = (($("line-code") || {}).value || "").trim();
+    var qty = parseInt((($("line-qty") || {}).value || "0"), 10);
+    if (!code || !catalog[code] || !qty || qty < 1 || qty > QTY_MAX) return null;
+    return [{ productId: code, qty: qty }];
+  }
+  if (orderForm) orderForm.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var lines = orderLines();
+    if (!lines) {
+      orderOut.className = "err";
+      orderOut.textContent = "购物车为空，且单行直填的商品编码无效——请先加入商品。";
+      return;
+    }
+    if (!API || !tenant) {
+      orderOut.className = "err"; orderOut.textContent = "本页未配置店面接口地址，无法提交订单。";
+      return;
+    }
+    var submit = $("order-submit");
+    submit.disabled = true; orderOut.className = ""; orderOut.textContent = "提交中…";
+    var idem = "web-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": idem },
+      body: JSON.stringify({
+        lines: lines,
+        shipTo: {
+          name: (($("ship-name") || {}).value || "").trim(),
+          phone: (($("ship-phone") || {}).value || "").trim(),
+          address: (($("ship-address") || {}).value || "").trim()
+        }
+      })
+    }).then(function (res) {
+      return res.json().then(function (b) { return [res, b]; });
+    }).then(function (pair) {
+      var res = pair[0], body = pair[1];
+      if (!res.ok || !body.ok) {
+        var err = (body && body.error) || {};
+        orderOut.className = "err";
+        orderOut.textContent = "下单未成功：" + (err.message || res.status) +
+          (err.detail && err.detail.missing ? "（缺 " + err.detail.missing + "）" : "");
+        return;
+      }
+      var d = body.data;
+      lastRef = d.order_ref;
+      cart = []; persistCart(); renderCart(); rememberOrder(d.order_ref);
+      ["ship-name", "ship-phone", "ship-address", "line-code"].forEach(function (id) {
+        var el = $(id); if (el) el.value = "";
+      });
+      orderOut.className = "ok";
+      orderOut.textContent = "已受理。订单号 " + d.order_ref + "，金额 " + d.amount_total + " " +
+        d.currency + "。当前状态：待付款——付款方式见下方「付款」，付款后凭单号在「查询订单」查看到账。";
+      if (copyBtn) copyBtn.hidden = false;
+      if (window.history && history.replaceState) {
+        history.replaceState(null, "", "?order=" + encodeURIComponent(d.order_ref));
+      }
+    }).catch(function (e) {
+      orderOut.className = "err"; orderOut.textContent = "网络错误：" + (e && e.message ? e.message : e);
+    }).finally(function () {
+      if (submit) submit.disabled = false;
+    });
+  });
+  if (copyBtn) copyBtn.addEventListener("click", function () {
+    var link = location.origin + location.pathname + "?order=" + encodeURIComponent(lastRef);
+    var done = function () { copyBtn.textContent = "已复制查单链接"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { window.prompt("复制查单链接", link); });
+    } else { window.prompt("复制查单链接", link); }
+  });
+
+  // ---- 主题运行时跟随（只跟随装修与店名，不跟随商品）----
+  var PRESETS = { "wholesale": 1, "corner-shop": 1, "market": 1 };
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  var FONTS = {
+    serif: '"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif',
+    sans: 'system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
+  };
+  var DENS = { comfortable: { gap: "22px", pad: "16px 18px 20px" },
+               compact: { gap: "14px", pad: "14px 14px 16px" } };
+  function validTheme(t) {
+    return t && PRESETS[t.preset] && t.tokens &&
+      HEX.test(t.tokens.paper || "") && HEX.test(t.tokens.ink || "") &&
+      HEX.test(t.tokens.accent || "") && FONTS[t.tokens.font] && DENS[t.tokens.density];
+  }
+  function sameTheme(t) {
+    var cs = getComputedStyle(document.documentElement);
+    return document.body.className === "preset-" + t.preset &&
+      cs.getPropertyValue("--paper").trim().toLowerCase() === t.tokens.paper.toLowerCase() &&
+      cs.getPropertyValue("--accent").trim().toLowerCase() === t.tokens.accent.toLowerCase();
+  }
+  function applyTheme(t) {
+    if (!validTheme(t) || sameTheme(t)) return;
+    var root = document.documentElement.style;
+    root.setProperty("--paper", t.tokens.paper);
+    root.setProperty("--ink", t.tokens.ink);
+    root.setProperty("--accent", t.tokens.accent);
+    root.setProperty("--font-body", FONTS[t.tokens.font]);
+    root.setProperty("--gap", DENS[t.tokens.density].gap);
+    root.setProperty("--pad", DENS[t.tokens.density].pad);
+    document.body.className = "preset-" + t.preset;
+  }
+  if (API && tenant) {
+    var ctrl = "AbortController" in window ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/storefront-profile",
+          ctrl ? { signal: ctrl.signal } : undefined)
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (timer) clearTimeout(timer);
+        var d = (body && body.data) || {};
+        if (d.shop_title) {
+          var h1 = document.querySelector("header h1");
+          if (h1 && h1.textContent !== d.shop_title) h1.textContent = d.shop_title;
+          document.title = d.shop_title;
+        }
+        if (d.theme) applyTheme(d.theme);
+      })
+      .catch(function () { if (timer) clearTimeout(timer); });
+  }
+
+  // ---- 深链：?order=SO-... ----
+  var params = new URLSearchParams(location.search);
+  var deepRef = (params.get("order") || "").trim();
+  if (REF_RE.test(deepRef)) queryOrder(deepRef);
+
+  renderCart(); renderRecent(); applyFilter();
+})();
+</script>
+
+<div class="note">本页是静态快照：商品与价格由店面 API 的公开读面导出，页面只展示「当前可售」的商品。下单经同一 API 提交（预付单，钱进商家自有账户，平台不经手资金）。无可售商品时如实标注，不摆样例，不写占位价。</div>
+
+</div></body></html>

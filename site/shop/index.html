@@ -76,6 +76,12 @@ font:inherit;background:var(--paper);color:var(--ink);}
 .recent-list li{padding:4px 0;}
 details.direct{margin-top:14px;border-top:1px dashed var(--rule);padding-top:10px;}
 details.direct summary{cursor:pointer;font-size:13px;color:var(--ink2);}
+table.olines{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;}
+table.olines th,table.olines td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);}
+table.olines th{font-weight:600;color:var(--ink2);}
+table.olines td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums;}
+table.olines td:nth-child(3),table.olines td:nth-child(4){text-align:right;
+font-family:var(--mono);font-variant-numeric:tabular-nums lining-nums;}
 [hidden]{display:none!important}
 @media (max-width:520px){.order .row{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;
@@ -351,10 +357,35 @@ body.preset-market .cat{text-transform:uppercase;}
         }
         var d = body.data;
         out.className = "ok";
-        out.textContent = "订单 " + d.order_ref + "：" +
+        out.textContent = "";
+        var head = document.createElement("p");
+        head.textContent = "订单 " + d.order_ref + "：" +
           (d.payment_state === "received" ? "已到账" : "待付款") +
           (d.status === "confirmed" ? "，已确认履约" : "，待商家确认") +
           "；金额 " + d.amount_total + " " + d.currency;
+        out.appendChild(head);
+        if (d.lines && d.lines.length) {
+          var table = document.createElement("table");
+          table.className = "olines";
+          var thead = document.createElement("thead");
+          thead.innerHTML = "<tr><th scope='col'>商品</th><th scope='col'>数量</th>" +
+            "<th scope='col'>单价</th><th scope='col'>小计</th></tr>";
+          table.appendChild(thead);
+          var tbody = document.createElement("tbody");
+          d.lines.forEach(function (ln) {
+            var item = catalog[ln.product];
+            var tr = document.createElement("tr");
+            [item ? item.name : ln.product, String(ln.qty), ln.unit_price + " " + ln.currency,
+             ln.line_total + " " + ln.currency].forEach(function (v) {
+              var td = document.createElement("td");
+              td.textContent = v;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody);
+          out.appendChild(table);
+        }
       })
       .catch(function (e) {
         out.className = "err"; out.textContent = "网络错误：" + (e && e.message ? e.message : e);

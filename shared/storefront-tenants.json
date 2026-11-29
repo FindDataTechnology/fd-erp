@@ -1,0 +1,19 @@
+{
+  "schema": "storefront-tenants/v1",
+  "note": "发布侧清单：哪几家店要上公网。业务声明仍以各租户开张清单为准；地址是公开契约，改名即破坏。",
+  "tenants": [
+    {
+      "tenant": "acme",
+      "title": "示例商店",
+      "default": true,
+      "api_base": "https://erp.finddatatech.cloud/shop-api",
+      "categories": ["饮品", "耗材"]
+    },
+    {
+      "tenant": "shop_example",
+      "title": "第二家店",
+      "api_base": "https://erp.finddatatech.cloud/shop-api",
+      "categories": ["饮品"]
+    }
+  ]
+}

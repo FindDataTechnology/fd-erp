@@ -1,0 +1,16 @@
+{
+  "schema": "storefront-index/v1",
+  "generated_at": "2026-11-29T15:40:14+00:00",
+  "shops": [
+    {
+      "tenant": "acme",
+      "title": "示例商店",
+      "url": "/shop/acme/",
+      "categories": [
+        "饮品",
+        "耗材"
+      ],
+      "available": true
+    }
+  ]
+}

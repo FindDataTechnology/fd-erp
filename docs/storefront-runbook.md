@@ -133,6 +133,25 @@ curl -s "$BASE/shop/$TENANT/orders/<order_ref>" | python3 -m json.tool
 # 判据：status=confirmed；payment_state=received
 ```
 
+## 2.1 多店发布（change storefront-multi-tenant-publishing）
+
+每家店一个公开地址 `/shop/<tenant>/`；发布侧清单 `shared/storefront-tenants.json`
+决定哪几家店上公网（业务声明仍以各租户开张清单为准）。
+
+```bash
+# 本地生成 + 店索引（不发布）
+python3 fd-erp/tools/publish_storefront.py --no-publish
+# 生成并同步到 cheap1:/opt/fd/erp/site/shop/
+python3 fd-erp/tools/publish_storefront.py --publish
+# 线上复核：每个地址是页面、商品读面 200
+python3 fd-erp/tools/publish_storefront.py --check-index
+```
+
+- 默认店（`default: true`）额外复制到 `/shop/`，旧链接不断。
+- 一家店采集失败：该店沿用上一版产物、不进 `shops.json`、脚本退出 1 并点名；
+  其余店照常。索引只收「页面已生成且商品读面可达」的店。
+- 第二家店要能下单，仍需它自己的 API 进程（一进程一租户）与开张流程。
+
 ## 3. 店面静态产物
 
 产物**只展示公开读面**，不含订单、买家、到账（那些不是公开数据）。
