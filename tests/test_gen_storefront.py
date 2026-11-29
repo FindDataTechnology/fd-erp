@@ -219,3 +219,11 @@ def test_theme_follow_script_whitelists_values():
     page = gs.render(_snap([_p()], api_base="https://api.example.com"))
     assert "PRESETS" in page and "HEX.test" in page
     assert "setProperty(\"--paper\"" in page
+
+
+def test_meta_description_and_og():
+    page = gs.render(_snap([_p(), _p("SKU-2", "商品乙")], api_base="https://api.example.com"))
+    assert '<meta name="description" content="示例商店 · 2 件在售商品' in page
+    assert 'property="og:title"' in page and 'property="og:description"' in page
+    empty = gs.render(_snap([], reason="该渠道当前没有已上架且有零售价的商品"))
+    assert "暂无在售商品" in empty

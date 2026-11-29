@@ -711,10 +711,16 @@ def render(snapshot: dict) -> str:
 
     as_of_line = (f'<span class="sub">数据期 {_esc(as_of[:10])}</span>' if as_of else "")
     skip_to = "#order-form" if api_base else "#product-grid"
+    desc = (f"{title} · {len(products)} 件在售商品" if products else f"{title} · 暂无在售商品")
+    if as_of:
+        desc += f"（数据期 {as_of[:10]}）"
     return "\n".join([
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         '<meta name="referrer" content="no-referrer">',
+        f'<meta name="description" content="{_esc(desc)}">',
+        f'<meta property="og:title" content="{_esc(title)}">',
+        f'<meta property="og:description" content="{_esc(desc)}">',
         f'<title>{_esc(title)}</title><style>{_css(theme)}</style></head>',
         f'<body class="preset-{_esc(theme["preset"])}" data-api="{_esc(api_base)}"'
         f' data-tenant="{_esc(tenant)}"><a class="skip" href="{skip_to}">跳到主内容</a>'

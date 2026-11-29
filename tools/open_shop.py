@@ -130,6 +130,9 @@ ERP_STOREFRONT_PAYEE="{m["payee"]}"
 ERP_STOREFRONT_TITLE="{title}"
 {theme_env}ERP_LEDGER_DATABASE_URL=<与其它租户同一个库；schema 由脚本已建>
 
+# 1.5) 铺店面商品（在该店 API pod 内跑；幂等）
+kubectl -n <ns> exec deploy/<该店 API Deployment> -- python /app/scripts/seed_storefront.py
+
 # 2) 店面快照与静态产物（在能访问该 API 的机器上跑）
 STOREFRONT_API_BASE=<对外可达的 API 基址> STOREFRONT_TENANT={tenant} \\
   STOREFRONT_TITLE="{title}" \\

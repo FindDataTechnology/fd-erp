@@ -33,8 +33,9 @@ font:inherit;font-size:14px;background:var(--paper);color:var(--ink)}
 button{padding:8px 14px;border:1px solid var(--accent);border-radius:2px;background:var(--accent);
 color:var(--paper);font:inherit;font-size:14px;cursor:pointer}
 button.ghost{background:transparent;color:var(--accent)}
-button.linklike{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;
-font-size:13px}
+button.linklike,.linklike{background:none;border:0;padding:0;color:var(--accent);
+text-decoration:underline;font-size:13px;cursor:pointer}
+#who a{font-size:13px;color:var(--accent);margin-right:12px}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule)}
 th{color:var(--ink2);font-weight:600}
@@ -252,6 +253,13 @@ SCRIPT = r"""
   ["t-paper", "t-accent"].forEach(function (id) {
     $(id).addEventListener("input", applyPreview);
   });
+  $("copy-ref").addEventListener("click", function () {
+    if (!current) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(current).then(function () { msg("已复制单号：" + current); },
+        function () { window.prompt("复制单号", current); });
+    } else { window.prompt("复制单号", current); }
+  });
   $("pay-btn").addEventListener("click", recordPayment);
   $("confirm-btn").addEventListener("click", confirmOrder);
   if (token) { show(true); loadOrders(); loadTheme(); } else { show(false); }
@@ -271,7 +279,10 @@ def render(tenant: str, api_base: str, title: str) -> str:
 <body data-api="{esc(api_base)}" data-tenant="{esc(tenant)}"><div class="wrap">
 <header>
   <h1>{esc(title)} · 商家控制台</h1>
-  <span id="who" hidden><button type="button" class="ghost" id="logout-btn">退出</button></span>
+  <span id="who" hidden>
+    <a id="store-link" href="/shop/{esc(tenant)}/" target="_blank" rel="noopener">看店面</a>
+    <button type="button" class="ghost" id="logout-btn">退出</button>
+  </span>
 </header>
 
 <section class="card" id="login">
@@ -292,7 +303,8 @@ def render(tenant: str, api_base: str, title: str) -> str:
   </section>
 
   <section class="card" id="order-detail" hidden>
-    <h2>订单 <span id="det-ref"></span></h2>
+    <h2>订单 <span id="det-ref"></span>
+      <button type="button" class="linklike" id="copy-ref">复制单号</button></h2>
     <p class="hint" id="det-state"></p>
     <table><thead><tr><th scope="col">商品</th><th scope="col">数量</th>
       <th scope="col">单价</th><th scope="col">小计</th></tr></thead>
