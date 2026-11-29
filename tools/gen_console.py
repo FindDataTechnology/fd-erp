@@ -134,7 +134,9 @@ SCRIPT = r"""
       box.setAttribute("aria-label", "选择订单 " + r.order_ref);
       box.addEventListener("click", function (ev) { ev.stopPropagation(); });
       pick.appendChild(box); tr.appendChild(pick);
-      [r.order_ref, r.ordered_at || "", r.amount_total + " " + r.currency,
+      [r.order_ref, r.ordered_at || "",
+       r.amount_total + " " + r.currency +
+         (r.refunded_total && r.refunded_total !== "0" ? "（已退 " + r.refunded_total + "）" : ""),
        (r.status === "cancelled" ? "已取消"
          : (r.payment_state === "received" ? "已到账" : "待付款")),
        (r.status === "cancelled" ? "—"
@@ -224,7 +226,7 @@ SCRIPT = r"""
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -425,6 +427,61 @@ SCRIPT = r"""
     } else { window.prompt("复制单号", current); }
   });
   $("pay-btn").addEventListener("click", recordPayment);
+  function loadChanges() {
+    api("/merchant/changes").then(function (pair) {
+      if (!pair[1].ok) return;
+      var tbody = $("changes-body");
+      tbody.textContent = "";
+      (pair[1].data || []).slice(-20).reverse().forEach(function (ch) {
+        var tr = document.createElement("tr");
+        var desc = (ch.items || []).map(function (it) {
+          return it.product_code + "→" + (it.price || it.state);
+        }).join("；");
+        [ch.id, ch.kind, desc, ch.status].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        var ops = document.createElement("td");
+        if (ch.status === "staged") {
+          var apply = document.createElement("button");
+          apply.type = "button"; apply.className = "linklike"; apply.textContent = "应用";
+          apply.addEventListener("click", function () { changeOp(ch.id, "apply"); });
+          var disc = document.createElement("button");
+          disc.type = "button"; disc.className = "linklike"; disc.textContent = "丢弃";
+          disc.style.marginLeft = "8px";
+          disc.addEventListener("click", function () { changeOp(ch.id, "discard"); });
+          ops.appendChild(apply); ops.appendChild(disc);
+        }
+        tr.appendChild(ops);
+        tbody.appendChild(tr);
+      });
+      $("changes-section").hidden = false;
+    }).catch(function () {});
+  }
+  function changeOp(id, op) {
+    api("/merchant/changes/" + encodeURIComponent(id) + "/" + op,
+        { method: "POST", body: { decidedBy: "merchant_console" } })
+      .then(function (pair) {
+        $("ch-msg").textContent = pair[1].ok ? ("已" + (op === "apply" ? "应用" : "丢弃"))
+          : ((pair[1].error || {}).message || "失败");
+        loadChanges();
+      }).catch(function (e) { $("ch-msg").textContent = String(e); });
+  }
+  function stageChange() {
+    var kind = $("ch-kind").value;
+    var code = ($("ch-code").value || "").trim();
+    var val = ($("ch-value").value || "").trim();
+    if (!code || !val) { $("ch-msg").textContent = "商品编码与值都要填。"; return; }
+    var item = kind === "price"
+      ? { product_code: code, price: val }
+      : { product_code: code, state: val };
+    api("/merchant/changes", { method: "POST", body: {
+      kind: kind, items: [item], note: ($("ch-note").value || "").trim() || null } })
+      .then(function (pair) {
+        $("ch-msg").textContent = pair[1].ok ? "已暂存（待应用）"
+          : ((pair[1].error || {}).message || "失败");
+        loadChanges();
+      }).catch(function (e) { $("ch-msg").textContent = String(e); });
+  }
   function recordRefund() {
     if (!current) return;
     var amount = window.prompt("退款金额（已线下退回给买家）", "");
@@ -479,7 +536,8 @@ SCRIPT = r"""
   $("confirm-btn").addEventListener("click", confirmOrder);
   $("cancel-btn").addEventListener("click", cancelOrder);
   $("refund-btn").addEventListener("click", recordRefund);
-  if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); } else { show(false); }
+  $("ch-stage").addEventListener("click", stageChange);
+  if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); loadChanges(); } else { show(false); }
 })();
 </script>
 """
@@ -562,6 +620,25 @@ def render(tenant: str, api_base: str, title: str) -> str:
        <button type="button" class="ghost" id="confirm-btn">确认发货</button>
        <button type="button" class="ghost" id="cancel-btn">取消订单（仅未付款）</button>
        <button type="button" class="ghost" id="refund-btn">登记退款（线下已退）</button></p>
+  </section>
+
+  <section class="card" id="changes-section" hidden>
+    <h2>变更审批</h2>
+    <p class="hint">支持零售价与商品上下架：先暂存，人工核对后再应用（应用才写线上）。</p>
+    <div class="row3">
+      <div><label for="ch-kind">类型</label><select id="ch-kind">
+        <option value="price">零售价</option>
+        <option value="listing">上下架</option></select></div>
+      <div><label for="ch-code">商品编码</label><input id="ch-code" autocomplete="off"></div>
+      <div><label for="ch-value">值（价格 / active|stop_selling）</label>
+        <input id="ch-value" autocomplete="off"></div>
+    </div>
+    <label for="ch-note">备注</label><input id="ch-note" autocomplete="off">
+    <p><button type="button" class="ghost" id="ch-stage">暂存变更</button>
+       <span class="hint" id="ch-msg"></span></p>
+    <table><thead><tr><th scope="col">变更</th><th scope="col">类型</th>
+      <th scope="col">内容</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+      <tbody id="changes-body"></tbody></table>
   </section>
 
   <section class="card" id="theme-form" hidden>

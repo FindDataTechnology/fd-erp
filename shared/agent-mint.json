@@ -1,0 +1,7 @@
+{
+  "schema": "agent-mint/v1",
+  "note": "词元（sub2api）里给 AI 购物 agent 专用账号：key 按需铸造、跑完删除；不存密码。",
+  "email": "shop-agent@finddatatech.cloud",
+  "user_id": 206,
+  "group_id": 3
+}

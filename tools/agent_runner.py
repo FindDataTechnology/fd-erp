@@ -11,6 +11,10 @@ OpenAI、DeepSeek、LiteLLM、vLLM、Ollama 或任何自建兼容端点——只
   python3 fd-erp/tools/agent_runner.py --prompt "帮我买两瓶矿泉水"
   （也读 OPENAI_BASE_URL / OPENAI_API_KEY / OPENAI_MODEL）
   --mcp-url 默认 acme 的 ACP MCP 地址。
+
+自动铸 key 的账号在 `shared/agent-mint.json`（shop-agent@finddatatech.cloud, user 206,
+group 3）；管理面地址是集群内 `http://100.64.0.9:32080`，admin key 从 k8s secret
+`fd-prod/wanxing-fleet` 的 `sub2api_admin_key` 取。
 """
 from __future__ import annotations
 
@@ -24,6 +28,16 @@ import urllib.request
 DEFAULT_MCP = "https://erp.finddatatech.cloud/shop-api/shop/acme/acp/mcp"
 #: 词元（sub2api）网关：自动铸 key 用；BYOK 时完全不需要这些。
 WANXING_BASE = os.environ.get("WANXING_LLM_BASE", "https://token.finddatatech.cloud/v1")
+MINT_CONFIG = os.environ.get("AGENT_MINT_CONFIG") or str(
+    __import__("pathlib").Path(__file__).resolve().parents[1] / "shared" / "agent-mint.json")
+
+
+def _mint_config() -> dict:
+    import pathlib
+    try:
+        return json.loads(pathlib.Path(MINT_CONFIG).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
 MAX_TURNS = 8
 
 
@@ -65,7 +79,10 @@ def _admin_call(path: str, *, method: str = "GET", body: dict | None = None) -> 
 def mint_wanxing_key(name: str | None = None,
                      group_id: int | None = None) -> tuple[str, int | None]:
     """用管理凭据给「词元」用户铸一把 sk- key（不出现在输出里）。"""
-    user_id = os.environ.get("SUB2API_ADMIN_USER_ID") or ""
+    cfg = _mint_config()
+    user_id = str(os.environ.get("AGENT_MINT_USER_ID")
+                  or os.environ.get("SUB2API_AGENT_USER_ID")
+                  or cfg.get("user_id") or os.environ.get("SUB2API_ADMIN_USER_ID") or "")
     if not user_id:
         email = os.environ.get("SUB2API_ADMIN_EMAIL", "")
         found = _admin_call(f"/api/v1/admin/users?search={email}&page=1&page_size=50")
@@ -73,7 +90,9 @@ def mint_wanxing_key(name: str | None = None,
         user_id = str(users[0]["id"]) if users else ""
     if not user_id:
         raise SystemExit("判不出：缺 SUB2API_ADMIN_USER_ID（或可检索的 ADMIN_EMAIL）")
-    gid = group_id if group_id is not None else int(os.environ.get("AGENT_MINT_GROUP_ID", "3"))
+    gid = (group_id if group_id is not None
+           else int(os.environ.get("AGENT_MINT_GROUP_ID")
+                    or _mint_config().get("group_id") or 3))
     out = _admin_call(f"/api/v1/admin/users/{int(user_id)}/api-keys",
                       method="POST",
                       body={"name": (name or "shop-agent")[:64], "group_id": gid})

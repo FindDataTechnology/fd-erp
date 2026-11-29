@@ -257,24 +257,31 @@ class FindDataStorefront(StorefrontBackend):
 # =====================================================================
 from merchant_agent.backend import MerchantBackend  # noqa: E402
 from merchant_agent.changes import ChangeNotApplicable  # noqa: E402
+from datetime import datetime
 from merchant_agent.types import (  # noqa: E402
     BusinessSnapshot,
+    ChangeItem,
+    ChangeKind,
+    ChangeStatus,
     Listing,
     ListingDetails,
     ListingFilters,
     MerchantSessionContext,
     MetricPoint,
     MetricSeries,
+    StagedChange,
 )
 
 
 class FindDataMerchant(MerchantBackend):
     """商家面适配器：读订单/商品/付款指引；所有写操作如实拒绝。"""
 
-    def __init__(self, api_base: str, tenant: str, merchant_token: str):
+    def __init__(self, api_base: str, tenant: str, merchant_token: str,
+                 channel: str = "retail-online"):
         self._api = api_base.rstrip("/")
         self._tenant = tenant
         self._token = merchant_token
+        self._channel = channel
 
     def _req(self, method: str, path: str, body: dict | None = None) -> dict:
         data = json.dumps(body).encode() if body is not None else None
@@ -364,31 +371,76 @@ class FindDataMerchant(MerchantBackend):
                                   listing_id: str):
         return None
 
-    # ---- 写操作：没有暂存/应用车道，如实拒绝 ----
-    def _no_write(self, *_a, **_k):
-        raise ChangeNotApplicable(
-            "本店没有目录/价格/库存/促销的暂存与审核车道；这些动作只能在商家控制台或部署流程里做")
+    # ---- 暂存/审批（价格与上下架有真实车道；其余如实拒绝）----
+    KIND_MAP = {"price": ChangeKind.PRICE_UPDATE,
+                "listing": ChangeKind.LISTING_UPDATE}
 
-    async def stage_listing_update(self, *a, **k):
-        self._no_write()
+    def _to_staged(self, row: dict) -> StagedChange:
+        items = []
+        for it in row.get("items") or []:
+            if row.get("kind") == "price":
+                items.append(ChangeItem(target=it.get("product_code", ""),
+                                        field="price", after=it.get("price")))
+            else:
+                items.append(ChangeItem(target=it.get("product_code", ""),
+                                        field="status", after=it.get("state")))
+        status = {"staged": ChangeStatus.STAGED,
+                  "applied": ChangeStatus.APPLIED,
+                  "discarded": ChangeStatus.DISCARDED}.get(
+                      row.get("status"), ChangeStatus.STAGED)
+        return StagedChange(
+            change_id=row["id"], kind=self.KIND_MAP.get(row.get("kind"),
+                                                       ChangeKind.LISTING_UPDATE),
+            status=status,
+            summary=(row.get("note") or f"{row.get('kind')} 变更")[:200],
+            items=items,
+            created_at=datetime.fromisoformat(row["created_at"]),
+            created_by=str(row.get("requested_by") or "merchant"))
 
-    async def stage_price_update(self, *a, **k):
-        self._no_write()
+    async def stage_price_update(self, session: MerchantSessionContext,
+                                 items: list, note: str | None = None) -> StagedChange:
+        rows = self._req("POST", "/merchant/changes", {
+            "kind": "price",
+            "items": [{"product_code": it.listing_id, "price": str(it.new_price),
+                       "channel": self._channel} for it in items],
+            "note": note, "requestedBy": session.operator})
+        return self._to_staged(rows["data"])
+
+    async def stage_listing_update(self, session: MerchantSessionContext,
+                                   listing_id: str, fields: dict,
+                                   note: str | None = None) -> StagedChange:
+        status = str(fields.get("status") or "").lower()
+        state = {"active": "active", "paused": "stop_selling"}.get(status)
+        if state is None or set(fields) - {"status"}:
+            raise ChangeNotApplicable(
+                "本店只支持上下架（status=active/paused）的暂存；其它目录字段没有写车道")
+        rows = self._req("POST", "/merchant/changes", {
+            "kind": "listing",
+            "items": [{"product_code": listing_id, "state": state}],
+            "note": note, "requestedBy": session.operator})
+        return self._to_staged(rows["data"])
 
     async def stage_inventory_action(self, *a, **k):
-        self._no_write()
+        raise ChangeNotApplicable("本店没有库存调整的暂存车道")
 
     async def stage_promotion(self, *a, **k):
-        self._no_write()
+        raise ChangeNotApplicable("本店没有促销的暂存车道")
 
     async def stage_campaign(self, *a, **k):
-        self._no_write()
+        raise ChangeNotApplicable("本店没有 campaign 的暂存车道")
 
     async def get_pending_changes(self, session: MerchantSessionContext) -> list:
-        return []
+        body = self._req("GET", "/merchant/changes?status=staged")
+        return [self._to_staged(r) for r in body.get("data") or []]
 
-    async def apply_change(self, *a, **k):
-        self._no_write()
+    async def apply_change(self, session: MerchantSessionContext,
+                           change_id: str) -> StagedChange:
+        body = self._req("POST", f"/merchant/changes/{change_id}/apply",
+                         {"decidedBy": session.operator})
+        return self._to_staged(body["data"])
 
-    async def discard_change(self, *a, **k):
-        self._no_write()
+    async def discard_change(self, session: MerchantSessionContext, change_id: str,
+                             actor_kind=None) -> StagedChange:
+        body = self._req("POST", f"/merchant/changes/{change_id}/discard",
+                         {"decidedBy": session.operator})
+        return self._to_staged(body["data"])
