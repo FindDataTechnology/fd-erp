@@ -128,6 +128,12 @@ SCRIPT = r"""
     matched.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).forEach(function (r) {
       shown += 1;
       var tr = document.createElement("tr");
+      var pick = document.createElement("td");
+      var box = document.createElement("input");
+      box.type = "checkbox"; box.value = r.order_ref;
+      box.setAttribute("aria-label", "选择订单 " + r.order_ref);
+      box.addEventListener("click", function (ev) { ev.stopPropagation(); });
+      pick.appendChild(box); tr.appendChild(pick);
       [r.order_ref, r.ordered_at || "", r.amount_total + " " + r.currency,
        (r.payment_state === "received" ? "已到账" : "待付款"),
        (r.fulfillment_state === "handed_off" ? "已移交履约" : "未发货")].forEach(function (v, i) {
@@ -296,7 +302,28 @@ SCRIPT = r"""
       }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
   }
 
+  function batchConfirm() {
+    var picked = [].slice.call(document.querySelectorAll("#orders-body input[type=checkbox]:checked"))
+      .map(function (b) { return b.value; });
+    if (!picked.length) { msg("先勾选要确认的订单。"); return; }
+    var okCount = 0, fails = [];
+    $("batch-result").textContent = "处理中…";
+    picked.reduce(function (chain, ref) {
+      return chain.then(function () {
+        return api("/merchant/orders/" + encodeURIComponent(ref) + "/confirm", { method: "POST" })
+          .then(function (pair) {
+            if (pair[1].ok) { okCount += 1; }
+            else { fails.push(ref + "：" + ((pair[1].error || {}).message || "失败")); }
+          }).catch(function (e) { if (e.message !== "UNAUTHORIZED") fails.push(ref + "：" + e.message); });
+      });
+    }, Promise.resolve()).then(function () {
+      $("batch-result").textContent = "成功 " + okCount + " 单" +
+        (fails.length ? "；失败 " + fails.length + "：" + fails.join("；") : "");
+      loadOrders();
+    });
+  }
   $("login-btn").addEventListener("click", login);
+  $("batch-confirm").addEventListener("click", batchConfirm);
   $("orders-q").addEventListener("input", function () { page = 0; renderOrders(); });
   $("orders-filter").addEventListener("change", function () { page = 0; renderOrders(); });
   $("orders-from").addEventListener("change", function () { page = 0; renderOrders(); });
@@ -370,7 +397,9 @@ def render(tenant: str, api_base: str, title: str) -> str:
         <button type="button" class="ghost" id="orders-next">下一页</button></span></div>
       <div><label>&nbsp;</label><span class="hint" id="orders-page"></span></div>
     </div>
-    <table><thead><tr><th scope="col">订单号</th><th scope="col">日期</th>
+    <p><button type="button" class="ghost" id="batch-confirm">批量确认所选（仅已到账）</button>
+       <span class="hint" id="batch-result"></span></p>
+    <table><thead><tr><th scope="col">选</th><th scope="col">订单号</th><th scope="col">日期</th>
       <th scope="col">金额</th><th scope="col">到账</th><th scope="col">履约</th></tr></thead>
       <tbody id="orders-body"></tbody></table>
   </section>
