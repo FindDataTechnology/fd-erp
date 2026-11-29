@@ -1,0 +1,318 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="cache-control" content="no-store">
+<meta http-equiv="Content-Security-Policy" content="frame-ancestors 'none'">
+<meta name="referrer" content="no-referrer">
+<title>示例商店 · 商家控制台</title><style>
+:root{--paper:#f4efe3;--ink:#1f1a16;--ink2:#5a524a;--rule:#cbbfae;--accent:#8e2b24;
+--serif:"Source Han Serif SC","Noto Serif SC","Songti SC",STSong,SimSun,Georgia,serif;
+--sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.65 var(--sans)}
+.wrap{max-width:920px;margin:0 auto;padding:28px 18px 64px}
+header{border-bottom:1px solid var(--rule);padding-bottom:14px;margin-bottom:20px;
+display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font:600 24px/1.2 var(--serif);margin:0}
+h2{font:600 17px/1.3 var(--serif);margin:0 0 8px}
+.card{border:1px solid var(--rule);border-radius:3px;background:#fffdf8;padding:16px 18px;margin:16px 0}
+.hint{color:var(--ink2);font-size:13px}
+label{display:block;margin:8px 0 4px;font-size:13px;color:var(--ink2)}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--rule);border-radius:2px;
+font:inherit;font-size:14px;background:var(--paper);color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+button{padding:8px 14px;border:1px solid var(--accent);border-radius:2px;background:var(--accent);
+color:var(--paper);font:inherit;font-size:14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button.linklike{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;
+font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule)}
+th{color:var(--ink2);font-weight:600}
+td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+tr.sel{background:#f1e9da}
+#err{color:#8e2b24;font-size:13px;margin-top:8px;white-space:pre-wrap}
+#msg{color:var(--ink2);font-size:13px;margin-top:8px;white-space:pre-wrap}
+[hidden]{display:none!important}
+.preview{border:1px solid var(--rule);border-radius:3px;padding:14px 16px;margin-top:10px}
+.preview .p-price{font-family:var(--mono);font-size:22px;color:var(--preview-accent)}
+.preview .p-btn{display:inline-block;margin-top:8px;padding:6px 12px;background:var(--preview-accent);
+color:var(--preview-paper);border-radius:2px;font-size:13px}
+.recent li{margin:4px 0}
+@media (max-width:520px){.row,.row3{grid-template-columns:1fr}}
+</style></head>
+<body data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="acme"><div class="wrap">
+<header>
+  <h1>示例商店 · 商家控制台</h1>
+  <span id="who" hidden><button type="button" class="ghost" id="logout-btn">退出</button></span>
+</header>
+
+<section class="card" id="login">
+  <h2>商家登录</h2>
+  <p class="hint">粘贴本店的商家令牌。令牌只保存在本标签页，关闭即失效；不会写入网址或 cookie。</p>
+  <label for="token-input">商家令牌</label>
+  <input id="token-input" type="password" autocomplete="off">
+  <p><button type="button" id="login-btn">进入</button></p>
+</section>
+
+<section id="console" hidden>
+  <section class="card">
+    <h2>订单</h2>
+    <p class="hint">点击一行查看明细；登记到账需要凭据引用。</p>
+    <table><thead><tr><th scope="col">订单号</th><th scope="col">日期</th>
+      <th scope="col">金额</th><th scope="col">到账</th><th scope="col">履约</th></tr></thead>
+      <tbody id="orders-body"></tbody></table>
+  </section>
+
+  <section class="card" id="order-detail" hidden>
+    <h2>订单 <span id="det-ref"></span></h2>
+    <p class="hint" id="det-state"></p>
+    <table><thead><tr><th scope="col">商品</th><th scope="col">数量</th>
+      <th scope="col">单价</th><th scope="col">小计</th></tr></thead>
+      <tbody id="det-lines"></tbody></table>
+    <div class="row" style="margin-top:12px">
+      <div><label for="pay-amount">实收金额</label><input id="pay-amount"></div>
+      <div><label for="pay-proof">凭据引用（必填）</label><input id="pay-proof"
+        placeholder="银行流水号 / 平台回单号"></div>
+    </div>
+    <p><button type="button" id="pay-btn">登记到账</button>
+       <button type="button" class="ghost" id="confirm-btn">确认发货</button></p>
+  </section>
+
+  <section class="card" id="theme-form" hidden>
+    <h2>店面装修</h2>
+    <p class="hint" id="t-source"></p>
+    <div class="row3">
+      <div><label for="t-preset">预设</label><select id="t-preset">
+        <option value="wholesale">批发档口</option>
+        <option value="corner-shop">街边小店</option>
+        <option value="market">市集摊位</option></select></div>
+      <div><label for="t-font">字体声音</label><select id="t-font">
+        <option value="serif">宋体</option><option value="sans">黑体</option>
+        <option value="mono">等宽</option></select></div>
+      <div><label for="t-density">密度</label><select id="t-density">
+        <option value="comfortable">宽松</option>
+        <option value="compact">紧凑</option></select></div>
+    </div>
+    <div class="row3">
+      <div><label for="t-paper">纸色</label><input id="t-paper" placeholder="#f4efe3"></div>
+      <div><label for="t-ink">墨色</label><input id="t-ink" placeholder="#1f1a16"></div>
+      <div><label for="t-accent">主色</label><input id="t-accent" placeholder="#8e2b24"></div>
+    </div>
+    <div class="preview"><strong>预览</strong>
+      <p>示例商品 · 饮品</p><p class="p-price">128 CNY</p>
+      <span class="p-btn">加入</span></div>
+    <p><button type="button" id="theme-save">保存装修</button>
+      <span class="hint">保存后店面刷新即生效，无需重新发布页面。</span></p>
+  </section>
+  <p id="msg"></p><p id="err"></p>
+</section>
+<p class="hint">本页不缓存、不可被外部页面嵌入；不做跨店操作。</p>
+</div>
+<script>
+(function () {
+  var API = (document.body.dataset.api || "").replace(/\/+$/, "");
+  var tenant = document.body.dataset.tenant || "";
+  var TOKEN_KEY = "shop:" + tenant + ":merchant-token";
+  var $ = function (id) { return document.getElementById(id); };
+  var token = "";
+  try { token = sessionStorage.getItem(TOKEN_KEY) || ""; } catch (e) { token = ""; }
+  var current = null;
+
+  function err(text) { $("err").textContent = text || ""; }
+  function msg(text) { $("msg").textContent = text || ""; }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = { "X-ERP-Merchant-Token": token,
+                    "X-ERP-Tenant": tenant };
+    if (opts.body) headers["content-type"] = "application/json";
+    return fetch(API + "/shop/" + encodeURIComponent(tenant) + path, {
+      method: opts.method || "GET",
+      headers: headers,
+      credentials: "omit",
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (res) {
+      return res.json().then(function (b) { return [res, b]; });
+    }).then(function (pair) {
+      if (pair[0].status === 401) { logout(true); throw new Error("UNAUTHORIZED"); }
+      return pair;
+    });
+  }
+
+  function show(loggedIn) {
+    $("login").hidden = loggedIn;
+    $("console").hidden = !loggedIn;
+    $("who").hidden = !loggedIn;
+  }
+
+  function logout(expired) {
+    token = "";
+    try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    show(false);
+    $("orders-body").textContent = "";
+    $("order-detail").hidden = true;
+    $("theme-form").hidden = true;
+    err(expired ? "令牌无效或已过期，请重新粘贴。" : "");
+  }
+
+  function loadOrders() {
+    err(""); msg("加载订单…");
+    api("/merchant/orders?limit=100").then(function (pair) {
+      var body = pair[1];
+      if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
+      var tbody = $("orders-body");
+      tbody.textContent = "";
+      body.data.forEach(function (r) {
+        var tr = document.createElement("tr");
+        [r.order_ref, r.ordered_at || "", r.amount_total + " " + r.currency,
+         (r.payment_state === "received" ? "已到账" : "待付款"),
+         (r.fulfillment_state === "handed_off" ? "已移交履约" : "未发货")].forEach(function (v, i) {
+          var td = document.createElement("td");
+          td.textContent = String(v);
+          if (i === 2) td.className = "num";
+          tr.appendChild(td);
+        });
+        tr.addEventListener("click", function () { openOrder(r.order_ref, tr); });
+        tbody.appendChild(tr);
+      });
+      msg(body.data.length ? "" : "暂无订单。");
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+  }
+
+  function openOrder(ref, tr) {
+    err(""); msg("");
+    [].slice.call(document.querySelectorAll("#orders-body tr")).forEach(function (x) {
+      x.classList.remove("sel");
+    });
+    if (tr) tr.classList.add("sel");
+    current = ref;
+    api("/orders/" + encodeURIComponent(ref)).then(function (pair) {
+      var body = pair[1];
+      if (!body.ok) { err(body.error && body.error.message); return; }
+      var d = body.data;
+      $("order-detail").hidden = false;
+      $("det-ref").textContent = d.order_ref;
+      $("det-state").textContent = (d.payment_state === "received" ? "已到账" : "待付款") +
+        " / " + (d.status === "confirmed" ? "已确认履约" : "待确认") +
+        "；金额 " + d.amount_total + " " + d.currency;
+      $("pay-amount").value = d.amount_total;
+      var lines = $("det-lines");
+      lines.textContent = "";
+      (d.lines || []).forEach(function (ln) {
+        var tr2 = document.createElement("tr");
+        [ln.product, String(ln.qty), ln.unit_price + " " + ln.currency,
+         ln.line_total + " " + ln.currency].forEach(function (v, i) {
+          var td = document.createElement("td");
+          td.textContent = String(v);
+          if (i > 1) td.className = "num";
+          tr2.appendChild(td);
+        });
+        lines.appendChild(tr2);
+      });
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
+  }
+
+  function login() {
+    var val = ($("token-input").value || "").trim();
+    if (!val) { err("请粘贴商家令牌。"); return; }
+    token = val;
+    try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
+    api("/merchant/orders?limit=1").then(function (pair) {
+      if (!pair[1].ok) { logout(true); return; }
+      show(true); $("token-input").value = ""; loadOrders(); loadTheme();
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
+  }
+
+  // ---- 装修 ----
+  var THEME = { preset: "wholesale", tokens: {}, source: "" };
+  function applyPreview() {
+    var root = document.documentElement.style;
+    root.setProperty("--preview-paper", $("t-paper").value || "#f4efe3");
+    root.setProperty("--preview-accent", $("t-accent").value || "#8e2b24");
+    $("t-source").textContent = THEME.source === "file" ? "当前来自：控制台保存"
+      : THEME.source === "env" ? "当前来自：部署配置" : "当前来自：系统默认";
+  }
+  function loadTheme() {
+    api("/merchant/theme").then(function (pair) {
+      var body = pair[1];
+      if (!body.ok) { err(body.error && body.error.message); return; }
+      var t = body.data.theme;
+      THEME = { preset: t.preset, tokens: t.tokens, source: t.source };
+      $("theme-form").hidden = false;
+      $("t-preset").value = t.preset;
+      $("t-paper").value = t.tokens.paper;
+      $("t-ink").value = t.tokens.ink;
+      $("t-accent").value = t.tokens.accent;
+      $("t-font").value = t.tokens.font;
+      $("t-density").value = t.tokens.density;
+      applyPreview();
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
+  }
+  function collectTheme() {
+    return { preset: $("t-preset").value,
+             tokens: { paper: $("t-paper").value.trim(),
+                       ink: $("t-ink").value.trim(),
+                       accent: $("t-accent").value.trim(),
+                       font: $("t-font").value,
+                       density: $("t-density").value } };
+  }
+  function saveTheme() {
+    err(""); msg("保存中…");
+    api("/merchant/theme", { method: "PUT", body: collectTheme() }).then(function (pair) {
+      var body = pair[1];
+      if (!body.ok) {
+        msg("");
+        var problems = (body.error && body.error.detail && body.error.detail.problems) || [];
+        err((body.error && body.error.message) + (problems.length ? "\n" + problems.join("\n") : ""));
+        return;
+      }
+      THEME.source = body.data.theme.source;
+      applyPreview();
+      msg("已保存。店面刷新即生效（无需重新发布页面）。");
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+  }
+
+  // ---- 到账与确认 ----
+  function recordPayment() {
+    if (!current) return;
+    var amount = ($("pay-amount").value || "").trim();
+    var proof = ($("pay-proof").value || "").trim();
+    if (!proof) { err("登记到账必须填写凭据引用（银行流水/平台回单号）。"); return; }
+    err(""); msg("登记中…");
+    api("/merchant/orders/" + encodeURIComponent(current) + "/payment", {
+      method: "POST", body: { amount: amount, proofRef: proof }
+    }).then(function (pair) {
+      var body = pair[1];
+      if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
+      msg(body.data.duplicate ? "该笔已登记过（幂等命中）。" : "已登记到账。");
+      $("pay-proof").value = "";
+      loadOrders(); openOrder(current, null);
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+  }
+  function confirmOrder() {
+    if (!current) return;
+    err(""); msg("确认中…");
+    api("/merchant/orders/" + encodeURIComponent(current) + "/confirm", { method: "POST" })
+      .then(function (pair) {
+        var body = pair[1];
+        if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
+        msg(body.data.duplicate ? "该单已确认（幂等命中）。"
+            : ("已确认并移交履约：" + (body.data.handoff_ref || "")));
+        loadOrders(); openOrder(current, null);
+      }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+  }
+
+  $("login-btn").addEventListener("click", login);
+  $("logout-btn").addEventListener("click", function () { logout(false); });
+  $("theme-save").addEventListener("click", saveTheme);
+  ["t-paper", "t-accent"].forEach(function (id) {
+    $(id).addEventListener("input", applyPreview);
+  });
+  $("pay-btn").addEventListener("click", recordPayment);
+  $("confirm-btn").addEventListener("click", confirmOrder);
+  if (token) { show(true); loadOrders(); loadTheme(); } else { show(false); }
+})();
+</script>
+</body></html>

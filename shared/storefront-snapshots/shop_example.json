@@ -1,0 +1,13 @@
+{
+  "schema": "erp-storefront-snapshot/v1",
+  "as_of": "2026-11-29T15:43:50+00:00",
+  "tenant": "shop_example",
+  "api_base": "https://erp.finddatatech.cloud/shop-api",
+  "shop": {
+    "title": "第二家店",
+    "note": ""
+  },
+  "available": false,
+  "products": [],
+  "reason": "店面读面返回 404：{\"ok\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"店面不存在\",\"hint\":\"对象不存在，属正常空结果；请核对标识后重试。\",\"detail\":{}},\"rows_returned\":0}"
+}
