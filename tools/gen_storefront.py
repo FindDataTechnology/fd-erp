@@ -473,8 +473,9 @@ def _page_script() -> str:
       .then(function (body) {
         if (!body || !body.ok) { el.textContent = "未找到"; return; }
         var d = body.data;
-        var text = (d.payment_state === "received" ? "已到账" : "待付款") +
-          (d.status === "confirmed" ? " · 已确认" : " · 待确认") +
+        var text = (d.status === "cancelled" ? "已取消"
+          : (d.payment_state === "received" ? "已到账" : "待付款") +
+            (d.status === "confirmed" ? " · 已确认" : " · 待确认")) +
           " · " + d.amount_total + " " + d.currency;
         recentStatusCache[ref] = text;
         el.textContent = text;
@@ -530,8 +531,9 @@ def _page_script() -> str:
         out.textContent = "";
         var head = document.createElement("p");
         head.textContent = "订单 " + d.order_ref + "：" +
-          (d.payment_state === "received" ? "已到账" : "待付款") +
-          (d.status === "confirmed" ? "，已确认履约" : "，待商家确认") +
+          (d.status === "cancelled" ? "已取消"
+            : (d.payment_state === "received" ? "已到账" : "待付款") +
+              (d.status === "confirmed" ? "，已确认履约" : "，待商家确认")) +
           "；金额 " + d.amount_total + " " + d.currency;
         out.appendChild(head);
         if (d.lines && d.lines.length) {
