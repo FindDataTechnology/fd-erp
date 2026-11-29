@@ -142,3 +142,53 @@ def test_order_status_query_only_with_api_base():
     assert 'id="status-form"' in with_api
     without = gs.render(_snap([_p()]))
     assert 'id="status-form"' not in without
+
+
+def _theme_snap(**theme_tokens):
+    snap = _snap([_p()], api_base="https://api.example.com")
+    snap["profile"] = {"available": True, "shop_title": "装修示例店",
+                       "payment": {"available": True, "settlement": "offline_transfer",
+                                   "payee": "示例银行"},
+                       "theme": {"preset": "market",
+                                 "tokens": {"paper": "#f3ecd8", "ink": "#22301f",
+                                            "accent": "#2f4a36", "font": "serif",
+                                            "density": "comfortable", **theme_tokens}}}
+    return snap
+
+
+def test_theme_preset_drives_page():
+    page = gs.render(_theme_snap())
+    assert 'class="preset-market"' in page
+    assert "--paper:#f3ecd8" in page.replace(" ", "")
+    assert "--accent:#2f4a36" in page.replace(" ", "")
+    assert "装修示例店" in page            # 店名来自资料读面
+    assert "装修未解析" not in page
+
+
+def test_density_token_changes_spacing():
+    page = gs.render(_theme_snap(density="compact"))
+    assert "--gap:14px" in page.replace(" ", "")
+
+
+def test_injection_in_profile_degrades_not_renders():
+    snap = _theme_snap(paper="url(javascript:alert(1))")
+    page = gs.render(snap)
+    assert "url(javascript" not in page
+    assert "preset-wholesale" in page and "装修未解析" in page
+
+
+def test_profile_unavailable_degrades_with_reason():
+    snap = _snap([_p()], api_base="https://api.example.com")
+    snap["profile"] = {"available": False, "reason": "资料读面返回 503"}
+    page = gs.render(snap)
+    assert "preset-wholesale" in page
+    assert "装修未解析" in page and "503" in page
+
+
+def test_rejected_tokens_not_rendered():
+    snap = _theme_snap()
+    snap["profile"]["theme"]["rejected"] = [
+        {"key": "paper", "value": "url(x)", "reason": "非法颜色"}]
+    page = gs.render(snap)
+    assert "url(x)" not in page
+    assert "--paper:#f3ecd8" in page.replace(" ", "")

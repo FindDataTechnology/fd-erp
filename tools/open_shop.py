@@ -41,6 +41,8 @@ for p in (ROOT / "fd-erp-ledger-mcp", ROOT / "fd-erp-vertical-templates"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+from fd_erp_vertical_templates.storefront_theme import validate_theme  # noqa: E402
+
 TENANT_RE = re.compile(r"^[a-z0-9_]{1,32}$")
 REQUIRED = ("tenant_id", "shop_title", "retail_channel", "settlement",
             "payee", "fulfillment")
@@ -75,6 +77,8 @@ def validate(m: dict) -> list[str]:
     settlement = str(m.get("settlement") or "")
     if settlement and settlement not in SETTLEMENTS:
         problems.append(f"settlement 须为 {SETTLEMENTS}，收到 {settlement!r}")
+    # 装修（change merchant-storefront-theming）：清单闸比运行时严——任何非法令牌都拒绝开张
+    problems.extend(validate_theme(m.get("theme")))
     return problems
 
 
@@ -110,6 +114,9 @@ def next_steps(m: dict, data_dir: Path) -> str:
     tenant = m["tenant_id"]
     title = m["shop_title"]
     channel = m["retail_channel"]
+    theme = m.get("theme")
+    theme_env = (f"ERP_STOREFRONT_THEME='{json.dumps(theme, ensure_ascii=False, separators=(',', ':'))}'\n"
+                 if theme else "")
     return f"""
 ==== 这家店的部署三件套（复制到部署清单）====
 
@@ -120,7 +127,8 @@ ERP_API_DATA_DIR={data_dir}
 ERP_MERCHANT_TOKEN=<生成一个随机串并只交给商家；不设 = 商家路由 503>
 ERP_STOREFRONT_SETTLEMENT={m["settlement"]}
 ERP_STOREFRONT_PAYEE="{m["payee"]}"
-ERP_LEDGER_DATABASE_URL=<与其它租户同一个库；schema 由脚本已建>
+ERP_STOREFRONT_TITLE="{title}"
+{theme_env}ERP_LEDGER_DATABASE_URL=<与其它租户同一个库；schema 由脚本已建>
 
 # 2) 店面快照与静态产物（在能访问该 API 的机器上跑）
 STOREFRONT_API_BASE=<对外可达的 API 基址> STOREFRONT_TENANT={tenant} \\

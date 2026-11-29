@@ -108,3 +108,24 @@ def test_bad_json_manifest_exits_cleanly(tmp_path):
     p.write_text("{not json", encoding="utf-8")
     with pytest.raises(SystemExit):
         os_.main([str(p), "--dry-run"])
+
+
+def test_theme_valid_passes_and_emits_env(tmp_path, capsys):
+    body = {**GOOD, "data_dir": str(tmp_path / "data"),
+            "theme": {"preset": "market", "tokens": {"density": "compact"}}}
+    assert os_.main([str(_write(tmp_path, body)), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "ERP_STOREFRONT_THEME=" in out and '"preset":"market"' in out
+    assert 'ERP_STOREFRONT_TITLE="' in out
+
+
+def test_theme_unknown_preset_rejects(tmp_path, capsys):
+    body = {**GOOD, "data_dir": str(tmp_path / "data"), "theme": {"preset": "nope"}}
+    assert os_.main([str(_write(tmp_path, body)), "--dry-run"]) == 1
+    assert "未知预设" in capsys.readouterr().out + capsys.readouterr().err
+
+
+def test_theme_bad_token_rejects(tmp_path):
+    body = {**GOOD, "data_dir": str(tmp_path / "data"),
+            "theme": {"preset": "wholesale", "tokens": {"paper": "url(x)"}}}
+    assert os_.main([str(_write(tmp_path, body)), "--dry-run"]) == 1

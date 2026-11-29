@@ -52,6 +52,24 @@ export ERP_RETAIL_CHANNEL=retail-online
 价目经 `PricingRuleBook` 的确认车道写入（`add_rule` → `confirm_rule`），
 缺 `rate_source` 的规则会被拒（无出处规则拒绝参与取价）。
 
+## 1.1 店面装修（change merchant-storefront-theming）
+
+清单里的 `theme` 决定店面长相，部署时注入 env：
+
+```json
+{"preset": "wholesale",                 // wholesale | corner-shop | market
+ "tokens": {"paper": "#f4efe3", "ink": "#1f1a16", "accent": "#8e2b24",
+            "font": "serif",            // serif | sans | mono（系统栈三选）
+            "density": "comfortable"}}  // comfortable | compact
+```
+
+- 清单闸（`open_shop.py`）比运行时严：未知预设、非白名单键、非法 hex、对比度不达标
+  → **拒绝开张并逐条点名**。
+- 运行时（`GET /shop/{t}/storefront-profile`）对坏令牌**丢弃并记 rejected**、回落预设
+  默认——已开的店不因一次坏配置整页失败；店面产物只消费这个读面的已解析结果。
+- 门店名与装修同源：`ERP_STOREFRONT_TITLE` / `ERP_STOREFRONT_THEME`。
+- 回滚：删 `ERP_STOREFRONT_THEME` 重启 API → 回落默认预设 `wholesale`。
+
 ## 2. 四步链路验收（**全部真发生才算开张**）
 
 **一条命令跑完**（推荐；它就是下面四步的可执行形态）：

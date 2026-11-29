@@ -28,46 +28,144 @@ ROOT = FD_ERP.parent
 SNAPSHOT = FD_ERP / "shared" / "storefront-snapshot.json"
 OUT = FD_ERP / "site" / "shop"
 
-CSS = """
-:root{--ink:#16211d;--ink2:#46564e;--ink3:#525f58;--paper:#fbfaf7;
---rule:#e2e0d8;--accent:#1f5c46;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;}
-*{box-sizing:border-box;}
-body{margin:0;background:var(--paper);color:var(--ink);
-font:16px/1.65 system-ui,-apple-system,"Noto Sans SC",sans-serif;}
-.wrap{max-width:960px;margin:0 auto;padding:32px 20px 64px;}
-header{border-bottom:1px solid var(--rule);padding-bottom:20px;margin-bottom:28px;}
-h1{font-size:28px;font-weight:600;margin:0 0 6px;}
-.sub{color:var(--ink3);font-size:14px;}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px;}
-.card{border:1px solid var(--rule);border-radius:3px;background:#fff;overflow:hidden;}
-.card img{width:100%;height:170px;object-fit:cover;display:block;background:#f2f1ea;}
-.card .body{padding:14px 16px 18px;}
-.card h2{font-size:16px;font-weight:600;margin:0 0 4px;}
-.card .cat{color:var(--ink3);font-size:12px;}
-.price{margin-top:10px;font-family:var(--mono);font-size:18px;color:var(--accent);}
-.price small{font-size:12px;color:var(--ink3);margin-left:6px;}
-.card button{margin-top:12px;width:100%;padding:9px 12px;border:1px solid var(--accent);
-border-radius:2px;background:var(--accent);color:#fff;font:inherit;font-size:14px;cursor:pointer;}
-.card button:disabled{opacity:.5;cursor:default;}
-form.order{border:1px solid var(--rule);border-radius:3px;background:#fff;padding:20px;
-margin-top:28px;}
-form.order h2{font-size:18px;margin:0 0 4px;}
-form.order .hint{color:var(--ink3);font-size:13px;margin-bottom:14px;}
-form.order label{display:block;margin:10px 0 4px;font-size:13px;color:var(--ink2);}
-form.order input{width:100%;padding:8px 10px;border:1px solid var(--rule);border-radius:2px;
-font:inherit;font-size:14px;}
-form.order .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
-form.order button{margin-top:16px;padding:10px 18px;border:1px solid var(--accent);
-border-radius:2px;background:var(--accent);color:#fff;font:inherit;cursor:pointer;}
-#order-result{margin-top:16px;font-size:14px;white-space:pre-wrap;}
-#order-result.err{color:#a33;}
-#order-result.ok{color:var(--accent);}
-.empty{border:1px dashed var(--rule);border-radius:3px;padding:40px 20px;text-align:center;
-color:var(--ink3);}
-.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:8px;}
-.note{margin-top:28px;font-size:12.5px;color:var(--ink3);border-top:1px solid var(--rule);
-padding-top:14px;}
+#: 资料读面不可得时的兜底（与 storefront_theme.PRESETS 的 wholesale 同值）；
+#: 仅仅为了让页面在任何情况下都能渲染，不是第二份主题配置——正常路径只消费 profile。
+FALLBACK_THEME = {"preset": "wholesale",
+                  "tokens": {"paper": "#f4efe3", "ink": "#1f1a16",
+                             "accent": "#8e2b24", "font": "serif",
+                             "density": "comfortable"}}
+
+_HEX_RE = __import__("re").compile(r"^#[0-9a-fA-F]{6}$")
+PRESET_IDS = ("wholesale", "corner-shop", "market")
+_FONT_STACKS = {
+    "serif": ('"Source Han Serif SC","Noto Serif SC","Songti SC","STSong",'
+              '"SimSun",Georgia,serif'),
+    "sans": ('system-ui,-apple-system,"Segoe UI","PingFang SC",'
+             '"Hiragino Sans GB","Microsoft YaHei",sans-serif'),
+    "mono": 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
+}
+_DENSITIES = ("comfortable", "compact")
+
+
+def _hex_mix(a: str, b: str, weight: float) -> str:
+    """按 weight（a 的占比）混两色；用于从纸/墨派生次级墨色与栏线。"""
+    av = [int(a.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    bv = [int(b.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    out = [round(x * weight + y * (1 - weight)) for x, y in zip(av, bv)]
+    return "#" + "".join(f"{v:02x}" for v in out)
+
+
+def _theme_of(snapshot: dict) -> tuple[dict, bool]:
+    """取快照里的已解析主题；不可得或形状不对 ⇒ 兜底 + degraded=True。
+
+    这里只核对**形状**（hex/枚举），不重做对比度语义——语义解析在 API。
+    兜底而不是报错：页面永远要能打开（spec ecommerce-storefront「主题不可得」）。
+    """
+    profile = snapshot.get("profile") or {}
+    theme = (profile.get("theme") if profile.get("available") else None) or {}
+    tokens = dict(theme.get("tokens") or {})
+    preset = theme.get("preset")
+    ok = (preset in PRESET_IDS
+          and _HEX_RE.match(str(tokens.get("paper") or ""))
+          and _HEX_RE.match(str(tokens.get("ink") or ""))
+          and _HEX_RE.match(str(tokens.get("accent") or ""))
+          and tokens.get("font") in _FONT_STACKS
+          and tokens.get("density") in _DENSITIES)
+    if not ok:
+        return dict(FALLBACK_THEME, tokens=dict(FALLBACK_THEME["tokens"])), True
+    return {"preset": preset, "tokens": tokens}, False
+
+
+def _css(theme: dict) -> str:
+    t = theme["tokens"]
+    paper, ink, accent = t["paper"], t["ink"], t["accent"]
+    compact = t["density"] == "compact"
+    gap = "14px" if compact else "22px"
+    pad = "14px 14px 16px" if compact else "16px 18px 20px"
+    fs = "14px" if compact else "14.5px"
+    return f"""
+:root{{--paper:{paper};--ink:{ink};--ink2:{_hex_mix(ink, paper, .74)};
+--ink3:{_hex_mix(ink, paper, .62)};--rule:{_hex_mix(ink, paper, .18)};
+--accent:{accent};--gap:{gap};--pad:{pad};--fs:{fs};
+--serif:{_FONT_STACKS["serif"]};--sans:{_FONT_STACKS["sans"]};
+--mono:{_FONT_STACKS["mono"]};--font-body:{_FONT_STACKS[t["font"]]};}}
+*{{box-sizing:border-box;}}
+html{{-webkit-text-size-adjust:100%}}
+body{{margin:0;background:var(--paper);color:var(--ink);
+font:400 16px/1.7 var(--font-body);}}
+::selection{{background:var(--accent);color:var(--paper)}}
+:focus-visible{{outline:2px solid var(--accent);outline-offset:3px}}
+.skip{{position:absolute;left:-9999px}}
+.skip:focus{{left:16px;top:12px;z-index:9;background:var(--paper);
+padding:8px 12px;border:1px solid var(--ink)}}
+.wrap{{max-width:960px;margin:0 auto;padding:32px 20px 64px;}}
+header{{border-bottom:1px solid var(--rule);padding-bottom:20px;margin-bottom:28px;}}
+h1{{font-size:28px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}}
+.sub{{color:var(--ink3);font-size:14px;}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+gap:var(--gap);}}
+.card{{border:1px solid var(--rule);border-radius:3px;background:color-mix(in srgb,var(--paper) 55%,#fff);
+overflow:hidden;}}
+.card img{{width:100%;height:170px;object-fit:cover;display:block;
+background:color-mix(in srgb,var(--rule) 60%,var(--paper));}}
+.card .body{{padding:var(--pad);}}
+.card h2{{font-size:16px;font-weight:600;margin:0 0 4px;}}
+.card .cat{{color:var(--ink3);font-size:12px;letter-spacing:.08em;}}
+.price{{margin-top:10px;font-family:var(--mono);font-size:18px;color:var(--accent);
+font-variant-numeric:tabular-nums lining-nums;}}
+.price small{{font-size:12px;color:var(--ink3);margin-left:6px;}}
+.card button{{margin-top:12px;width:100%;padding:9px 12px;
+border:1px solid var(--accent);border-radius:2px;background:var(--accent);
+color:var(--paper);font:inherit;font-size:14px;cursor:pointer;}}
+.card button:hover{{filter:brightness(1.08)}}
+.card button:disabled{{opacity:.5;cursor:default;}}
+form.order{{border:1px solid var(--rule);border-radius:3px;
+background:color-mix(in srgb,var(--paper) 55%,#fff);padding:20px;margin-top:28px;}}
+form.order h2{{font-size:18px;margin:0 0 4px;}}
+form.order .hint{{color:var(--ink3);font-size:13px;margin-bottom:14px;}}
+form.order label{{display:block;margin:10px 0 4px;font-size:13px;color:var(--ink2);}}
+form.order input{{width:100%;padding:8px 10px;border:1px solid var(--rule);
+border-radius:2px;font:inherit;font-size:var(--fs);background:var(--paper);
+color:var(--ink);}}
+form.order .row{{display:grid;grid-template-columns:1fr 1fr;gap:12px;}}
+form.order button{{margin-top:16px;padding:10px 18px;border:1px solid var(--accent);
+border-radius:2px;background:var(--accent);color:var(--paper);font:inherit;
+cursor:pointer;}}
+#order-result,#status-result{{margin-top:16px;font-size:14px;white-space:pre-wrap;}}
+.err{{color:#8e2b24;}}
+.ok{{color:var(--ink2);}}
+.empty{{border:1px dashed var(--rule);border-radius:3px;padding:40px 20px;
+text-align:center;color:var(--ink3);}}
+.empty strong{{display:block;color:var(--ink);font-size:18px;margin-bottom:8px;}}
+.note{{margin-top:28px;font-size:12.5px;color:var(--ink3);
+border-top:1px solid var(--rule);padding-top:14px;}}
+@media (max-width:520px){{form.order .row{{grid-template-columns:1fr}}}}
+@media (prefers-reduced-motion:reduce){{*{{transition:none!important;
+animation:none!important}}}}
+/* ---- 预设世界：同一骨架，不同店脸 ---- */
+body.preset-wholesale .grid{{grid-template-columns:1fr;gap:0;border-top:1px solid var(--ink);}}
+body.preset-wholesale .card{{display:grid;grid-template-columns:1fr auto;
+border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;
+padding:14px 4px;align-items:center;}}
+body.preset-wholesale .card .body{{display:contents;}}
+body.preset-wholesale .card h2{{grid-column:1;}}
+body.preset-wholesale .card .cat{{grid-column:1;grid-row:2;}}
+body.preset-wholesale .price{{grid-column:2;grid-row:1;margin:0;
+font-size:22px;text-align:right;}}
+body.preset-wholesale .card button{{grid-column:2;grid-row:2;width:auto;
+margin:6px 0 0;padding:4px 10px;font-size:13px;background:transparent;
+color:var(--accent);border:1px solid var(--accent);}}
+body.preset-corner-shop .card{{border:1px solid var(--rule);border-radius:6px;
+box-shadow:0 1px 0 var(--rule);}}
+body.preset-corner-shop .price{{display:inline-block;background:var(--accent);
+color:var(--paper);padding:2px 10px;border-radius:999px;font-size:16px;}}
+body.preset-corner-shop .price small{{color:var(--paper);opacity:.85;}}
+body.preset-market .card{{border-top:6px solid var(--accent);border-radius:2px;}}
+body.preset-market .card h2{{font-family:var(--serif);font-size:19px;}}
+body.preset-market .price{{font-family:var(--serif);font-size:30px;letter-spacing:-.01em;}}
+body.preset-market .cat{{text-transform:uppercase;}}
 """
+
 
 
 def _order_form() -> str:
@@ -222,8 +320,15 @@ def render(snapshot: dict) -> str:
     reason = snapshot.get("reason") or ""
     as_of = snapshot.get("as_of") or ""
     shop = snapshot.get("shop") or {}
-    title = shop.get("title") or "网上商店"
+    profile = snapshot.get("profile") or {}
+    theme, theme_degraded = _theme_of(snapshot)
+    # 店名也来自资料读面（租户声明）；快照标题是采集参数，作兜底。
+    title = ((profile.get("shop_title") or "").strip() if profile.get("available") else "") \
+        or shop.get("title") or "网上商店"
     note = shop.get("note") or ""
+    degraded_line = ('<div class="note">装修未解析：本页以默认店面样式呈现'
+                     f'（{_esc((profile.get("reason") or "资料读面不可得"))}）。</div>'
+                     if theme_degraded else "")
     # 接口地址与租户来自快照（**不含任何订单/买家数据**），用于页内下单表单。
     # 二者为空时不出表单：宁可不给入口，也不给一个点了必然失败的按钮。
     api_base = str(snapshot.get("api_base") or "").strip()
@@ -263,8 +368,10 @@ def render(snapshot: dict) -> str:
     return "\n".join([
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
-        f'<title>{_esc(title)}</title><style>{CSS}</style></head>',
-        f'<body data-api="{_esc(api_base)}" data-tenant="{_esc(tenant)}"><div class="wrap">',
+        f'<title>{_esc(title)}</title><style>{_css(theme)}</style></head>',
+        f'<body class="preset-{_esc(theme["preset"])}" data-api="{_esc(api_base)}"'
+        f' data-tenant="{_esc(tenant)}"><a class="skip" href="#order-form">跳到下单</a>'
+        '<div class="wrap">',
         '<header>',
         f'<h1>{_esc(title)}</h1>',
         f'<div class="sub">{_esc(note)}</div>{as_of_line}',
@@ -275,6 +382,7 @@ def render(snapshot: dict) -> str:
         '页面只展示「当前可售」的商品。下单经同一 API 提交（预付单，钱进商家自有账户，'
         '平台不经手资金）。无可售商品时如实标注，不摆样例，不写占位价。'
         '</div>',
+        degraded_line,
         '</div></body></html>',
     ]) + "\n"
 

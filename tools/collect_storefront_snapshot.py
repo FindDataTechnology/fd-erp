@@ -93,6 +93,21 @@ def main(argv: list[str] | None = None) -> int:
         payment = {"available": False, "reason": f"连不上付款指引：{exc}"}
     record["payment"] = payment
 
+    # 店面装修（change merchant-storefront-theming）：主题的唯一来源是资料读面；
+    # 生成器只消费这里拿到的**已解析**结果，不再读清单或 env。
+    profile_url = (f"{args.base_url.rstrip('/')}/shop/{args.tenant}"
+                   "/storefront-profile")
+    try:
+        with urllib.request.urlopen(profile_url, timeout=20) as resp:
+            prof_body = json.loads(resp.read().decode("utf-8"))
+        record["profile"] = {"available": True, **(prof_body.get("data") or {})}
+    except urllib.error.HTTPError as exc:
+        record["profile"] = {"available": False,
+                             "reason": f"资料读面返回 {exc.code}"}
+    except (urllib.error.URLError, TimeoutError) as exc:
+        record["profile"] = {"available": False,
+                             "reason": f"连不上资料读面：{exc}"}
+
     products = body.get("data") or []
     record.update({
         "available": True,
