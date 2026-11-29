@@ -3,7 +3,7 @@
 > **Part of the [Base line (寻数·壹座)](https://www.finddatatech.cloud/products/base) of [FindData](https://www.finddatatech.cloud)** — the ERP board: an industry-neutral double-entry event core plus vertical template assets, served as REST and MCP surfaces.
 
 > 本文件由 `fd-erp/tools/gen_erp_docs.py` 从 `fd-erp/manifest.json` 与各仓机器可读产物派生，**不要手改**。
-> 生成日期：2026-11-29。改归属/改资产位置请先改 `manifest.json` 再重跑生成器。
+> 生成日期：2026-11-30。改归属/改资产位置请先改 `manifest.json` 再重跑生成器。
 
 ERP 是**板块**，一十百千万 ladder 之外，与营销/客服台板块同级；不是第六条产品线。章程 `openspec/specs/erp-board/spec.md`；对外口径唯一出处 `fd-erp/docs/README.md`。
 
@@ -122,7 +122,7 @@ ERP 是**板块**，一十百千万 ladder 之外，与营销/客服台板块同
 
 ## 7. 能力与缺口（派生，勿手写）
 
-- 可宣称能力：**18** 条（每条带仓内可解析证据）
+- 可宣称能力：**19** 条（每条带仓内可解析证据）
 - 不可宣称：**7** 条（对外材料出现肯定句式即被 `claim_gate.py` 判红）
 - 连接器缺口：**7** 条（每项带机器判据）
 
