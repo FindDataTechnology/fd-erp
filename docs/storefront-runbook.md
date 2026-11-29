@@ -181,6 +181,11 @@ kubectl -n fd-prod exec <api-pod> -- env \
 实测（2026-11-30）：两店 upsert 200；`/directory/search?category=饮品` 返回两条 pointer，
 `public_base` 与 `shops.json` 一致。
 
+**定时读者**：`frontdoor-shop-directory-sync`（fd-prod CronJob，每日 03:40 Asia/Shanghai）
+从公开地址取 `shops.json` 并 upsert（`--prune`）；判据是 Job 退出 0 且日志
+「目录读面：N 家；本次索引缺 无」。手动验证：
+`kubectl -n fd-prod create job --from=cronjob/frontdoor-shop-directory-sync <name>`。
+
 ## 3. 店面静态产物
 
 产物**只展示公开读面**，不含订单、买家、到账（那些不是公开数据）。
