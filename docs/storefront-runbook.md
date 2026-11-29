@@ -208,6 +208,8 @@ python3 fd-erp/tools/acp_agent_probe.py --base https://erp.finddatatech.cloud \
 
 MCP：`POST /shop/{tenant}/acp/mcp` 支持 `initialize`/`tools/list`/`tools/call`
 （三个工具：create/get/complete_checkout_session）。未实现的 carts/feed/update/cancel 不声明。
+`initialize` 返回**标准 MCP 协议版本**（2025-11-25/06-18/03-26，按客户端请求挑选），
+与 ACP 的 `2026-04-17` 相互独立——真实 MCP 客户端（`mcp` Python SDK / Claude Code）可直接连。
 
 ## 2.5 公开店目录页
 
