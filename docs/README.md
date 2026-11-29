@@ -42,7 +42,7 @@
 - **对账** `delivered`——边界：只读滩头：两源流水逐笔对齐，四类差异（缺失/多余/金额不符/状态不符）各带双侧原始引用，对外部系统零写入。可指向外部两源，也可指向内部「事件流 vs 分录流」。
 - **计费** `delivered`——边界：规则版本化 + 人工审批上线 + 冲突拦截 + 事件/期间快照计费（幂等可重算）+ 红冲留痕 + 四层溯源 + 无出处费率拒绝。落账走 billing-engine 机器车道 proposal，不绕过确认门。
 - **信用额度** `delivered`——边界：available = limit − 1300 应收余额（分录重算）− active 占用；占用为备忘性质不写复式分录；额度不足带明细拒绝。
-- **销售与订单** `template_configured`——边界：订单与销售面在行业模板的页面集与端点里（UE 商城 24/24、SE 业务员台 16/17）；内核只记 order_placed 事件与据此产生的金额事实，不实现行业订单规则。售后申请（退/换/补）由 UE 售后车道受理为**流程记录**，不进事件层——申请不等于退货入库。线索与拜访由 SE CRM 车道受理为**流程记录**（`record=lead/visit`），同样不进事件层：见了一条线索不是拿到一个客户，登记一次拜访不是产生一笔订单。
+- **销售与订单** `template_configured`——边界：订单与销售面在行业模板的页面集与端点里（UE 商城 24/24、SE 业务员台 16/17）；内核只记 order_placed 事件与据此产生的金额事实，不实现行业订单规则。售后（退/换/补）走两段：客户侧申请由 UE 售后车道受理为**流程记录**（不进事件层，申请不等于退货入库）；运营侧处置由 SE 售后台推进（submitted→accepted→processing→completed/rejected），完成态必须绑定已确认的入库/出库单，数量事实经库存作业车道产生；处置审计写 `aftersale.disposition_recorded`（requires_posting=false）。线索与拜访由 SE CRM 车道受理为**流程记录**（`record=lead/visit`），同样不进事件层：见了一条线索不是拿到一个客户，登记一次拜访不是产生一笔订单。
 - **采购** `template_configured`——边界：采购单与到货通知在 SP 供应商面（实现 8/14，其余如实 501）。到货落 goods_received 事件后可投影库存并可过账。
 - **库存（数量面）** `delivered`——边界：数量面由事件 + 对象投影回答：数量/单位/批次/序列号/仓库/在途均可表达，余额可全量重算并带水位；REST 面经 `GET /sp/inventory` 只读暴露该余额（按供货范围收口，不是跨供应商全表）。**谁产生这些事实**：入库/出库/调拨/盘点四类作业单由模板层库存作业车道（`inventory.py`）写成拟稿事件（复用 goods_received / goods_issued / goods_adjusted，不新增事件类型），过确认门后投影、再按过账规则落账；出库与调拨先核可用量，不写出负库存。这层的**对外 REST 面尚未接**（需仓库页面集，卡在页面集注册表），当前只能经内核/服务侧调用，页面不可达——不宣称页面可用。上游 WMS 读取仍需一次接入（provider 缺口另记，不在本矩阵）。
 - **仓储与物流** `template_configured`——边界：运单、月台预约、提货打卡、签收上报在 CP 承运商面（实现 8/12，其余如实 501）。仓储**作业执行**（库位管理、拣货路径、波次）不在内核；但作业产生的**数量事实**（入库/出库/调拨/盘点）经库存作业车道进数量面——执行在外、事实在内，是两件事。
@@ -117,7 +117,6 @@
 - 缺口 `wms-no-provider`：客户 WMS（库存快照只读，角色绑定 wms）（责任仓 open-connector-mt）——对外标注不可用
 - 缺口 `chatwoot-facts-not-wired`：客服会话事实回流（Chatwoot 会话关闭 → 事件层 marketing.desk.conversation_closed）（责任仓 paas）——对外标注不可用
 - 缺口 `channel-order-facts-not-wired`：渠道订单付款事实回流（Shopify admin / 国内电商只读面 → 事件层 marketing.channel.order_paid）（责任仓 open-connector-mt）——对外标注不可用
-- 缺口 `aftersale-disposition-lane-missing`：售后处置面（运营侧：接单/审核/退货入库/换货出库，推进 accepted→processing→completed/rejected）（责任仓 fd-erp-vertical-api）——对外标注不可用
 <!-- claim-gate:end:release-status -->
 
 ## 7. 电商自主交易路线图（发现 → 协商 → 下单）

@@ -300,7 +300,7 @@
       "name_zh": "销售与订单",
       "name_en": "Sales & Orders",
       "state": "template_configured",
-      "boundary": "订单与销售面在行业模板的页面集与端点里（UE 商城 24/24、SE 业务员台 16/17）；内核只记 order_placed 事件与据此产生的金额事实，不实现行业订单规则。售后申请（退/换/补）由 UE 售后车道受理为**流程记录**，不进事件层——申请不等于退货入库。线索与拜访由 SE CRM 车道受理为**流程记录**（`record=lead/visit`），同样不进事件层：见了一条线索不是拿到一个客户，登记一次拜访不是产生一笔订单。",
+      "boundary": "订单与销售面在行业模板的页面集与端点里（UE 商城 24/24、SE 业务员台 16/17）；内核只记 order_placed 事件与据此产生的金额事实，不实现行业订单规则。售后（退/换/补）走两段：客户侧申请由 UE 售后车道受理为**流程记录**（不进事件层，申请不等于退货入库）；运营侧处置由 SE 售后台推进（submitted→accepted→processing→completed/rejected），完成态必须绑定已确认的入库/出库单，数量事实经库存作业车道产生；处置审计写 `aftersale.disposition_recorded`（requires_posting=false）。线索与拜访由 SE CRM 车道受理为**流程记录**（`record=lead/visit`），同样不进事件层：见了一条线索不是拿到一个客户，登记一次拜访不是产生一笔订单。",
       "evidence": [
         {
           "kind": "file",
@@ -316,6 +316,14 @@
         },
         {
           "kind": "endpoint",
+          "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete"
+        },
+        {
+          "kind": "file",
+          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0023_aftersale_disposition_event.sql"
+        },
+        {
+          "kind": "endpoint",
           "ref": "GET /erp/supply-chain/v1/se/leads"
         },
         {
@@ -327,7 +335,8 @@
         "templates.four-piece",
         "connector.single-egress",
         "connector.three-state",
-        "templates.extension-packs"
+        "templates.extension-packs",
+        "sales.aftersale-disposition"
       ]
     },
     {

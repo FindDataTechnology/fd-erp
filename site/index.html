@@ -180,9 +180,9 @@ a{border:0}
 <table class="tb"><caption>本页口径</caption>
 <thead><tr><th scope="col">项目</th><th scope="col" class="num">数量</th><th scope="col">出处</th></tr></thead><tbody>
 <tr><td>MCP 工具</td><td class="num big">37<sup><a class="fn" href="#src" data-src="tool-surface.json">1</a></sup></td><td class="prov">tool-surface.json</td></tr>
-<tr><td>业务路由</td><td class="num big">145<sup><a class="fn" href="#src" data-src="coverage/">2</a></sup></td><td class="prov">coverage/ <span class="dim">（另有 2 条健康探针；其中 8 条未实施）</span></td></tr>
+<tr><td>业务路由</td><td class="num big">151<sup><a class="fn" href="#src" data-src="coverage/">2</a></sup></td><td class="prov">coverage/ <span class="dim">（另有 2 条健康探针；其中 5 条未实施）</span></td></tr>
 <tr><td>行业模板</td><td class="num big">3<sup><a class="fn" href="#src" data-src="templates/*/manifest.json">3</a></sup></td><td class="prov">templates/*/manifest.json</td></tr>
-<tr><td>可宣称能力</td><td class="num big">17<sup><a class="fn" href="#src" data-src="claims.json">4</a></sup></td><td class="prov">claims.json</td></tr>
+<tr><td>可宣称能力</td><td class="num big">18<sup><a class="fn" href="#src" data-src="claims.json">4</a></sup></td><td class="prov">claims.json</td></tr>
 <tr><td>明确不宣称</td><td class="num big">7<sup><a class="fn" href="#src" data-src="claims.json">5</a></sup></td><td class="prov">claims.json</td></tr>
 </tbody></table>
 <nav class="acts">
@@ -194,10 +194,10 @@ a{border:0}
 </div>
 <nav class="index"><h2>科目索引</h2><ol>
 <li><a href="#form"><span class="k">形态</span><span class="v">五层</span></a></li>
-<li><a href="#capability"><span class="k">能力面</span><span class="v">17 条</span></a></li>
+<li><a href="#capability"><span class="k">能力面</span><span class="v">18 条</span></a></li>
 <li><a href="#not-claimable"><span class="k">明确不宣称</span><span class="v">7 条</span></a></li>
 <li><a href="#tools"><span class="k">MCP 工具面</span><span class="v">37 个</span></a></li>
-<li><a href="#routes"><span class="k">REST 接口面</span><span class="v">145 条</span></a></li>
+<li><a href="#routes"><span class="k">REST 接口面</span><span class="v">151 条</span></a></li>
 <li><a href="#templates"><span class="k">行业模板</span><span class="v">3 套</span></a></li>
 <li><a href="#matrix"><span class="k">子模块全覆盖</span><span class="v">21 格四态</span></a></li>
 <li><a href="#gaps"><span class="k">连接器缺口</span><span class="v">7 条</span></a></li>
@@ -207,14 +207,14 @@ a{border:0}
 <ul class="stack">
 <li><span class="layer">客户端<em>壹座 miniapp 四端</em></span><span class="what">UE / SE / SP / CP 四端页面集</span><span class="hop">/erp/supply-chain/v1/*　同源入口，剥掉客户端自带的 X-ERP-*</span></li>
 <li><span class="layer">平台网关<em>platform gateway</em></span><span class="what">按会话 + 绑定记录重注入身份；无会话 401，未绑角色不注入</span></li>
-<li><span class="layer">纵向 REST 服务面<em>vertical api</em></span><span class="what">145 路由；单副本；闸序 租户 → 页面集 → grant → 身份域</span><span class="hop">全程走内核工具面，不直连库表</span></li>
+<li><span class="layer">纵向 REST 服务面<em>vertical api</em></span><span class="what">151 路由；单副本；闸序 租户 → 页面集 → grant → 身份域</span><span class="hop">全程走内核工具面，不直连库表</span></li>
 <li><span class="layer">行业模板层<em>vertical templates</em></span><span class="what">跨境 / 餐饮 / 仓配；四件套 + 定价 + 页面集；边界由 AST 审计</span><span class="hop">仅 proposal，不直写</span></li>
 <li><span class="layer">账本内核<em>fact ledger kernel</em></span><span class="what">复式事件账；agent 拟稿经确认门才成为事实；外部系统事实经导入车道按来源权威直接成为事实；两者都按人工确认的过账规则派生分录，缺规则即挂待补、不猜科目；借贷必平由 DB 约束强制</span></li>
 </ul>
 <table><caption>仓构成</caption><thead><tr><th scope="col">角色</th><th scope="col">仓</th><th scope="col">面</th><th scope="col" class="num">源码行</th><th scope="col" class="num">测试行</th></tr></thead><tbody>
 <tr><td>账本内核（行业无关）</td><td><code>fd-erp-ledger-mcp</code></td><td class="muted">MCP 工具面</td><td class="num">4456</td><td class="num">2895</td></tr>
 <tr><td>行业模板工厂（差异全部上移至此）</td><td><code>fd-erp-vertical-templates</code></td><td class="muted">模板资产 + 连接器绑定 + 能力矩阵</td><td class="num">10715</td><td class="num">8536</td></tr>
-<tr><td>纵向 REST 服务面</td><td><code>fd-erp-vertical-api</code></td><td class="muted">REST 147 路由（含 2 条探针、8 条如实 501 placeholder）</td><td class="num">3174</td><td class="num">1797</td></tr>
+<tr><td>纵向 REST 服务面</td><td><code>fd-erp-vertical-api</code></td><td class="muted">REST 153 路由（含 2 条探针、5 条如实 501 placeholder）</td><td class="num">3174</td><td class="num">1797</td></tr>
 </tbody></table></section>
 <section id="capability"><h2>能力面（可宣称，逐条带证据）</h2>
 <table><thead><tr><th scope="col">能力</th><th scope="col">标识</th><th scope="col">证据</th></tr></thead><tbody>
@@ -235,6 +235,7 @@ a{border:0}
 <tr><td>过账规则：事件经版本化规则确定性映射为复式分录；规则须审批上线、同一事件类型仅一条生效、升版不重写历史分录；未命中规则的事件挂待补清单、不猜科目、余额不变。</td><td><code>posting.versioned-rules</code></td><td><span class=tag>code</span><span class=tag>mcp_tool</span><span class="cnt">×3</span></td></tr>
 <tr><td>事件与分录互为两套真相，二者逐笔对齐可核：以同一 stable_id 比两侧，差异四类（缺失/多余/金额不符/状态不符）各带双侧引用；只读、对外部系统零写入。</td><td><code>recon.event-vs-entry</code></td><td><span class=tag>code</span><span class=tag>mcp_tool</span><span class="cnt">×2</span></td></tr>
 <tr><td>库存作业车道：入库/出库/调拨/盘点的提交与查询走内核拟稿车道——提交只落 pending 事实、不投影不过账，拍板（确认门 + 投影 + 过账）是独立权限档；出库与调拨先整单核可用量，不足整单拒绝并点名行号与缺口，一行都不写；调拨同单两笔事实（源仓出 + 目的仓入，数量守恒），只拍一侧时整单状态不推进；盘点只对有差异的行出调整事实（盘盈正、盘亏负），账面数读本板块数量面、不接受调用方递来的账面数；单张读面给逐行当前状态（内核车道，不是提交时快照）与按侧汇总，调拨的「半边已确认」看得见。数量面余额是唯一出处，本面不回写外部 WMS。</td><td><code>inventory.operations-lane</code></td><td><span class=tag>code</span><span class=tag>endpoint</span><span class="cnt">×8</span></td></tr>
+<tr><td>售后处置：运营侧接单/审核/完成/驳回，状态只由处置方推进；完成态绑定已确认的库存单据，退货入库/换货出库经库存作业车道产生数量事实；申请与处置动作不直接产生分录</td><td><code>sales.aftersale-disposition</code></td><td><span class=tag>code</span><span class=tag>endpoint</span><span class=tag>test</span><span class="cnt">×3</span></td></tr>
 </tbody></table></section>
 <section id="not-claimable"><h2>明确不宣称（对外如实守界）</h2>
 <p class="muted">以下条目以否定口径出现在本页与官网；任何肯定句式都会被 claim_gate.py 判红。</p>
@@ -313,13 +314,13 @@ a{border:0}
 <tr><td><code>list_periods</code></td><td class="rw r">读</td><td class="muted">read · 列出有记录的期间与当前状态（期间升序）</td></tr>
 </tbody></table>
 </section>
-<section id="routes"><h2>REST 接口面（145 条业务路由，8 条未实施）</h2>
+<section id="routes"><h2>REST 接口面（151 条业务路由，5 条未实施）</h2>
 <table><thead><tr><th scope="col">面</th><th scope="col" class="num">路由数</th><th scope="col">实施状态</th></tr></thead><tbody>
 <tr><td><code>cp</code></td><td class="num">12</td><td><span class="st no">1 未实施</span></td></tr>
 <tr><td><code>fi</code></td><td class="num">68</td><td><span class="st ok">已实施</span></td></tr>
 <tr><td><code>pagesets</code></td><td class="num">1</td><td><span class="st ok">已实施</span></td></tr>
-<tr><td><code>se</code></td><td class="num">17</td><td><span class="st no">1 未实施</span></td></tr>
-<tr><td><code>sp</code></td><td class="num">14</td><td><span class="st no">6 未实施</span></td></tr>
+<tr><td><code>se</code></td><td class="num">23</td><td><span class="st ok">已实施</span></td></tr>
+<tr><td><code>sp</code></td><td class="num">14</td><td><span class="st no">4 未实施</span></td></tr>
 <tr><td><code>ue</code></td><td class="num">22</td><td><span class="st ok">已实施</span></td></tr>
 <tr><td><code>wh</code></td><td class="num">11</td><td><span class="st ok">已实施</span></td></tr>
 </tbody></table>
@@ -351,7 +352,7 @@ a{border:0}
 <tr><td>对账</td><td><code>delivered</code><br><span class="muted">已实现</span></td><td class="muted">只读滩头：两源流水逐笔对齐，四类差异（缺失/多余/金额不符/状态不符）各带双侧原始引用，对外部系统零写入。可指向外部两源，也可指向内部「事件流 vs 分录流」。</td></tr>
 <tr><td>计费</td><td><code>delivered</code><br><span class="muted">已实现</span></td><td class="muted">规则版本化 + 人工审批上线 + 冲突拦截 + 事件/期间快照计费（幂等可重算）+ 红冲留痕 + 四层溯源 + 无出处费率拒绝。落账走 billing-engine 机器车道 proposal，不绕过确认门。</td></tr>
 <tr><td>信用额度</td><td><code>delivered</code><br><span class="muted">已实现</span></td><td class="muted">available = limit − 1300 应收余额（分录重算）− active 占用；占用为备忘性质不写复式分录；额度不足带明细拒绝。</td></tr>
-<tr><td>销售与订单</td><td><code>template_configured</code><br><span class="muted">模板可配</span></td><td class="muted">订单与销售面在行业模板的页面集与端点里（UE 商城 24/24、SE 业务员台 16/17）；内核只记 order_placed 事件与据此产生的金额事实，不实现行业订单规则。售后申请（退/换/补）由 UE 售后车道受理为**流程记录**，不进事件层——申请不等于退货入库。线索与拜访由 SE CRM 车道受理为**流程记录**（`record=lead/visit`），同样不进事件层：见了一条线索不是拿到一个客户，登记一次拜访不是产生一笔订单。</td></tr>
+<tr><td>销售与订单</td><td><code>template_configured</code><br><span class="muted">模板可配</span></td><td class="muted">订单与销售面在行业模板的页面集与端点里（UE 商城 24/24、SE 业务员台 16/17）；内核只记 order_placed 事件与据此产生的金额事实，不实现行业订单规则。售后（退/换/补）走两段：客户侧申请由 UE 售后车道受理为**流程记录**（不进事件层，申请不等于退货入库）；运营侧处置由 SE 售后台推进（submitted→accepted→processing→completed/rejected），完成态必须绑定已确认的入库/出库单，数量事实经库存作业车道产生；处置审计写 `aftersale.disposition_recorded`（requires_posting=false）。线索与拜访由 SE CRM 车道受理为**流程记录**（`record=lead/visit`），同样不进事件层：见了一条线索不是拿到一个客户，登记一次拜访不是产生一笔订单。</td></tr>
 <tr><td>采购</td><td><code>template_configured</code><br><span class="muted">模板可配</span></td><td class="muted">采购单与到货通知在 SP 供应商面（实现 8/14，其余如实 501）。到货落 goods_received 事件后可投影库存并可过账。</td></tr>
 <tr><td>库存（数量面）</td><td><code>delivered</code><br><span class="muted">已实现</span></td><td class="muted">数量面由事件 + 对象投影回答：数量/单位/批次/序列号/仓库/在途均可表达，余额可全量重算并带水位；REST 面经 `GET /sp/inventory` 只读暴露该余额（按供货范围收口，不是跨供应商全表）。**谁产生这些事实**：入库/出库/调拨/盘点四类作业单由模板层库存作业车道（`inventory.py`）写成拟稿事件（复用 goods_received / goods_issued / goods_adjusted，不新增事件类型），过确认门后投影、再按过账规则落账；出库与调拨先核可用量，不写出负库存。这层的**对外 REST 面尚未接**（需仓库页面集，卡在页面集注册表），当前只能经内核/服务侧调用，页面不可达——不宣称页面可用。上游 WMS 读取仍需一次接入（provider 缺口另记，不在本矩阵）。</td></tr>
 <tr><td>仓储与物流</td><td><code>template_configured</code><br><span class="muted">模板可配</span></td><td class="muted">运单、月台预约、提货打卡、签收上报在 CP 承运商面（实现 8/12，其余如实 501）。仓储**作业执行**（库位管理、拣货路径、波次）不在内核；但作业产生的**数量事实**（入库/出库/调拨/盘点）经库存作业车道进数量面——执行在外、事实在内，是两件事。</td></tr>
@@ -377,7 +378,7 @@ a{border:0}
 <tr><td><code>kingdee-no-executor-test</code></td><td>金蝶云星空（凭证/单据同步）</td><td><code>open-connector-mt</code></td><td><span class="st ok">resolved</span></td></tr>
 <tr><td><code>chatwoot-facts-not-wired</code></td><td>客服会话事实回流（Chatwoot 会话关闭 → 事件层 marketing.desk.conversation_closed）</td><td><code>paas</code></td><td><span class="st no">open</span></td></tr>
 <tr><td><code>channel-order-facts-not-wired</code></td><td>渠道订单付款事实回流（Shopify admin / 国内电商只读面 → 事件层 marketing.channel.order_paid）</td><td><code>open-connector-mt</code></td><td><span class="st no">open</span></td></tr>
-<tr><td><code>aftersale-disposition-lane-missing</code></td><td>售后处置面（运营侧：接单/审核/退货入库/换货出库，推进 accepted→processing→completed/rejected）</td><td><code>fd-erp-vertical-api</code></td><td><span class="st no">open</span></td></tr>
+<tr><td><code>aftersale-disposition-lane-missing</code></td><td>售后处置面（运营侧：接单/审核/退货入库/换货出库，推进 accepted→processing→completed/rejected）</td><td><code>fd-erp-vertical-api</code></td><td><span class="st ok">resolved</span></td></tr>
 </tbody></table></section>
 <section id="edges"><h2>边界</h2><dl class="edges">
 <div><dt>资金（二清红线）</dt><dd>只产出对账结果与核对指令。不提供资金池、代收代付、分账执行；资金归集与分账走客户自选的持牌通道。</dd></div>
