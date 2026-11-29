@@ -135,8 +135,10 @@ SCRIPT = r"""
       box.addEventListener("click", function (ev) { ev.stopPropagation(); });
       pick.appendChild(box); tr.appendChild(pick);
       [r.order_ref, r.ordered_at || "", r.amount_total + " " + r.currency,
-       (r.payment_state === "received" ? "已到账" : "待付款"),
-       (r.fulfillment_state === "handed_off" ? "已移交履约" : "未发货")].forEach(function (v, i) {
+       (r.status === "cancelled" ? "已取消"
+         : (r.payment_state === "received" ? "已到账" : "待付款")),
+       (r.status === "cancelled" ? "—"
+         : (r.fulfillment_state === "handed_off" ? "已移交履约" : "未发货"))].forEach(function (v, i) {
         var td = document.createElement("td");
         td.textContent = String(v);
         if (i === 2) td.className = "num";
@@ -146,15 +148,16 @@ SCRIPT = r"""
       tbody.appendChild(tr);
     });
     $("orders-count").textContent = shown + " / " + matched.length + "（共 " + allOrders.length + "）";
-    var sum = { awaiting: 0, received_unshipped: 0, shipped: 0 };
+    var sum = { awaiting: 0, received_unshipped: 0, shipped: 0, canceled: 0 };
     allOrders.forEach(function (r) {
+      if (r.status === "cancelled") { sum.canceled += 1; return; }
       if (r.payment_state !== "received") sum.awaiting += 1;
       else if (r.fulfillment_state === "handed_off") sum.shipped += 1;
       else sum.received_unshipped += 1;
     });
     $("orders-summary").textContent =
       "待付款 " + sum.awaiting + " · 已到账未发货 " + sum.received_unshipped +
-      " · 已发货 " + sum.shipped;
+      " · 已发货 " + sum.shipped + " · 已取消 " + sum.canceled;
     $("orders-page").textContent = "第 " + (page + 1) + " / " + pages + " 页";
     if (!allOrders.length) msg("暂无订单。");
   }
@@ -380,6 +383,7 @@ SCRIPT = r"""
   }
   $("login-btn").addEventListener("click", login);
   $("batch-confirm").addEventListener("click", batchConfirm);
+  $("batch-cancel").addEventListener("click", batchCancel);
   $("export-csv").addEventListener("click", exportCsv);
   $("theme-reset").addEventListener("click", resetTheme);
   $("range-today").addEventListener("click", function () { setRange(0); });
@@ -421,6 +425,28 @@ SCRIPT = r"""
     } else { window.prompt("复制单号", current); }
   });
   $("pay-btn").addEventListener("click", recordPayment);
+  function batchCancel() {
+    var picked = [].slice.call(document.querySelectorAll("#orders-body input[type=checkbox]:checked"))
+      .map(function (b) { return b.value; });
+    if (!picked.length) { msg("先勾选要取消的订单。"); return; }
+    if (!window.confirm("取消 " + picked.length + " 笔订单？仅未付款、未确认的可取消。")) return;
+    var okCount = 0, fails = [];
+    $("batch-result").textContent = "处理中…";
+    picked.reduce(function (chain, ref) {
+      return chain.then(function () {
+        return api("/merchant/orders/" + encodeURIComponent(ref) + "/cancel",
+                   { method: "POST", body: { reason: "batch_console" } })
+          .then(function (pair) {
+            if (pair[1].ok) okCount += 1;
+            else fails.push(ref + "：" + ((pair[1].error || {}).message || "失败"));
+          }).catch(function (e) { if (e.message !== "UNAUTHORIZED") fails.push(ref + "：" + e.message); });
+      });
+    }, Promise.resolve()).then(function () {
+      $("batch-result").textContent = "成功 " + okCount + " 单" +
+        (fails.length ? "；失败 " + fails.length + "：" + fails.join("；") : "");
+      loadOrders();
+    });
+  }
   function cancelOrder() {
     if (!current) return;
     if (!window.confirm("取消订单 " + current + "？仅未付款、未确认的单可取消。")) return;
@@ -494,6 +520,7 @@ def render(tenant: str, api_base: str, title: str) -> str:
       <div><label>&nbsp;</label><span class="hint" id="orders-page"></span></div>
     </div>
     <p><button type="button" class="ghost" id="batch-confirm">批量确认所选（仅已到账）</button>
+       <button type="button" class="ghost" id="batch-cancel">批量取消所选（仅未付款）</button>
        <button type="button" class="ghost" id="export-csv">导出 CSV（当前筛选）</button>
        <span class="hint" id="batch-result"></span></p>
     <table><thead><tr><th scope="col">选</th><th scope="col">订单号</th><th scope="col">日期</th>

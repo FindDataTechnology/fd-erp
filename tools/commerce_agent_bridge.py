@@ -212,7 +212,9 @@ class FindDataStorefront(StorefrontBackend):
                            quantity=int(float(ln.get("qty") or 1)),
                            price=float(ln.get("unit_price") or 0))
                  for ln in d.get("lines") or []]
-        status = (OrderStatus.SHIPPED if d.get("status") == "confirmed"
+        raw = d.get("status")
+        status = (OrderStatus.CANCELLED if raw == "cancelled"
+                  else OrderStatus.SHIPPED if raw == "confirmed"
                   else OrderStatus.PROCESSING)
         return Order(order_id=str(d.get("order_ref")), status=status,
                      placed_at=placed, items=items,
