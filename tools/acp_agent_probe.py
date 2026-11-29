@@ -42,6 +42,7 @@ def _req(method: str, url: str, body: dict | None = None,
 def probe(base: str, tenant: str, merchant_token: str,
           catalog_base: str | None = None) -> dict:
     base = base.rstrip("/")
+    cat_base = (catalog_base or (base + "/shop-api")).rstrip("/")
     steps: list[dict] = []
 
     status, disc = _req("GET", f"{base}/.well-known/acp.json")
@@ -61,7 +62,6 @@ def probe(base: str, tenant: str, merchant_token: str,
                       "reason": "该店没有可售商品，无法建会话"})
         return {"ok": False, "steps": steps}
     # 域级发现只代表默认店；优先用单店发现（同一主机多店时的正确基址）。
-    cat_base = (catalog_base or (base + "/shop-api")).rstrip("/")
     status, store_disc = _req("GET", f"{cat_base}/shop/{tenant}/acp")
     if status != 200:
         store_disc = {}
