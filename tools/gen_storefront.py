@@ -84,8 +84,8 @@ def _css(theme: dict) -> str:
     pad = "14px 14px 16px" if compact else "16px 18px 20px"
     fs = "14px" if compact else "14.5px"
     return f"""
-:root{{--paper:{paper};--ink:{ink};--ink2:{_hex_mix(ink, paper, .74)};
---ink3:{_hex_mix(ink, paper, .62)};--rule:{_hex_mix(ink, paper, .18)};
+:root{{--paper:{paper};--ink:{ink};--ink2:{_hex_mix(ink, paper, .80)};
+--ink3:{_hex_mix(ink, paper, .72)};--rule:{_hex_mix(ink, paper, .18)};
 --accent:{accent};--gap:{gap};--pad:{pad};--fs:{fs};
 --serif:{_FONT_STACKS["serif"]};--sans:{_FONT_STACKS["sans"]};
 --mono:{_FONT_STACKS["mono"]};--font-body:{_FONT_STACKS[t["font"]]};}}
@@ -159,7 +159,7 @@ body.preset-corner-shop .card{{border:1px solid var(--rule);border-radius:6px;
 box-shadow:0 1px 0 var(--rule);}}
 body.preset-corner-shop .price{{display:inline-block;background:var(--accent);
 color:var(--paper);padding:2px 10px;border-radius:999px;font-size:16px;}}
-body.preset-corner-shop .price small{{color:var(--paper);opacity:.85;}}
+body.preset-corner-shop .price small{{color:var(--paper);}}
 body.preset-market .card{{border-top:6px solid var(--accent);border-radius:2px;}}
 body.preset-market .card h2{{font-family:var(--serif);font-size:19px;}}
 body.preset-market .price{{font-family:var(--serif);font-size:30px;letter-spacing:-.01em;}}
