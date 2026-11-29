@@ -534,7 +534,9 @@ def _page_script() -> str:
           (d.status === "cancelled" ? "已取消"
             : (d.payment_state === "received" ? "已到账" : "待付款") +
               (d.status === "confirmed" ? "，已确认履约" : "，待商家确认")) +
-          "；金额 " + d.amount_total + " " + d.currency;
+          "；金额 " + d.amount_total + " " + d.currency +
+          (d.refunded_total && d.refunded_total !== "0"
+            ? "；已退款 " + d.refunded_total + " " + d.currency : "");
         out.appendChild(head);
         if (d.lines && d.lines.length) {
           var table = document.createElement("table");
