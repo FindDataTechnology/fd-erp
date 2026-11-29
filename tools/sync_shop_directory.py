@@ -66,6 +66,8 @@ def _get(url: str) -> tuple[int, dict]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="店面索引 → 店目录同步")
     ap.add_argument("--index", default=str(INDEX))
+    ap.add_argument("--index-url", default=None,
+                    help="从公开地址读取店索引（集群内定时读者用）")
     ap.add_argument("--tenants", default=str(TENANTS))
     ap.add_argument("--directory-url", default=os.environ.get("SHOP_DIRECTORY_URL", ""))
     ap.add_argument("--base-url", default="https://erp.finddatatech.cloud")
@@ -78,8 +80,12 @@ def main(argv: list[str] | None = None) -> int:
         print("判不出：缺 --directory-url 或 SHOP_DIRECTORY_WRITE_TOKEN")
         return 2
     try:
-        index = json.loads(Path(args.index).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        if args.index_url:
+            with urllib.request.urlopen(args.index_url, timeout=20) as r:
+                index = json.loads(r.read().decode("utf-8"))
+        else:
+            index = json.loads(Path(args.index).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, urllib.error.URLError, TimeoutError) as exc:
         print(f"判不出：读不到店索引（{exc}）")
         return 2
 
