@@ -112,7 +112,8 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     </div>
     <p><button type="button" id="pay-btn">登记到账</button>
        <button type="button" class="ghost" id="confirm-btn">确认发货</button>
-       <button type="button" class="ghost" id="cancel-btn">取消订单（仅未付款）</button></p>
+       <button type="button" class="ghost" id="cancel-btn">取消订单（仅未付款）</button>
+       <button type="button" class="ghost" id="refund-btn">登记退款（线下已退）</button></p>
   </section>
 
   <section class="card" id="theme-form" hidden>
@@ -516,6 +517,22 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     } else { window.prompt("复制单号", current); }
   });
   $("pay-btn").addEventListener("click", recordPayment);
+  function recordRefund() {
+    if (!current) return;
+    var amount = window.prompt("退款金额（已线下退回给买家）", "");
+    if (!amount) return;
+    var proof = window.prompt("凭据引用（银行流水 / 转账回单号）", "");
+    if (!proof) { err("退款登记必须填写凭据引用。"); return; }
+    err(""); msg("登记中…");
+    api("/merchant/orders/" + encodeURIComponent(current) + "/refund",
+        { method: "POST", body: { amount: amount, proofRef: proof } })
+      .then(function (pair) {
+        var body = pair[1];
+        if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
+        msg("已登记退款 " + body.data.amount + "（累计 " + body.data.refunded_total + "）。");
+        openOrder(current, null);
+      }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+  }
   function batchCancel() {
     var picked = [].slice.call(document.querySelectorAll("#orders-body input[type=checkbox]:checked"))
       .map(function (b) { return b.value; });
@@ -553,6 +570,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
   }
   $("confirm-btn").addEventListener("click", confirmOrder);
   $("cancel-btn").addEventListener("click", cancelOrder);
+  $("refund-btn").addEventListener("click", recordRefund);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); } else { show(false); }
 })();
 </script>
