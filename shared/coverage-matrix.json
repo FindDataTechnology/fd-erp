@@ -1,1242 +1,1243 @@
 {
-  "schema": "erp-coverage-matrix/v1",
-  "note": "ERP 全覆盖矩阵（唯一出处，change establish-erp-event-kernel 6.1 / establish-erp-kernel-toolkit-and-teams 2.1）。规则：每个子模块恰好一格、恰好一态；四态封闭 delivered|template_configured|needs_onboarding|not_doing，禁止第五态（如「部分实现」「进行中」）。delivered 必须带仓内可解析证据且不得用行号锚；not_doing 是合法终态，但必须给理由、裁决来源、复核窗口。每格恰好一个承担者 owner（fleet|template|none），none 仅 needs_onboarding/not_doing 允许且必须给 reason。声明与实测漂移由 tools/check_coverage_matrix.py 判红。",
-  "updated_at": "2026-11-12",
-  "states": {
-    "delivered": "已实现：内核或本板块直接提供，有仓内可解析证据",
-    "template_configured": "模板可配：能力在行业模板资产里，装上对应模板即具备；内核不实现该行业的特有逻辑",
-    "needs_onboarding": "需一次接入或一次客户口径：缺客户侧系统接入，或缺一个只有客户能给的业务口径",
-    "not_doing": "明确不做：产品边界，附理由 + 裁决来源 + 复核窗口"
-  },
-  "module_set": [
-    "general-ledger",
-    "receivables-payables",
-    "multi-currency",
-    "reconciliation",
-    "billing",
-    "credit",
-    "sales-orders",
-    "purchase",
-    "inventory",
-    "warehousing-logistics",
-    "invoice",
-    "tax",
-    "treasury",
-    "manufacturing",
-    "cost-accounting",
-    "budget",
-    "fixed-assets",
-    "consolidation",
-    "approval-workflow",
-    "master-data",
-    "hr"
-  ],
-  "modules": [
+ "schema": "erp-coverage-matrix/v1",
+ "note": "ERP 全覆盖矩阵（唯一出处，change establish-erp-event-kernel 6.1 / establish-erp-kernel-toolkit-and-teams 2.1）。规则：每个子模块恰好一格、恰好一态；四态封闭 delivered|template_configured|needs_onboarding|not_doing，禁止第五态（如「部分实现」「进行中」）。delivered 必须带仓内可解析证据且不得用行号锚；not_doing 是合法终态，但必须给理由、裁决来源、复核窗口。每格恰好一个承担者 owner（fleet|template|none），none 仅 needs_onboarding/not_doing 允许且必须给 reason。声明与实测漂移由 tools/check_coverage_matrix.py 判红。",
+ "updated_at": "2026-11-12",
+ "states": {
+  "delivered": "已实现：内核或本板块直接提供，有仓内可解析证据",
+  "template_configured": "模板可配：能力在行业模板资产里，装上对应模板即具备；内核不实现该行业的特有逻辑",
+  "needs_onboarding": "需一次接入或一次客户口径：缺客户侧系统接入，或缺一个只有客户能给的业务口径",
+  "not_doing": "明确不做：产品边界，附理由 + 裁决来源 + 复核窗口"
+ },
+ "module_set": [
+  "general-ledger",
+  "receivables-payables",
+  "multi-currency",
+  "reconciliation",
+  "billing",
+  "credit",
+  "sales-orders",
+  "purchase",
+  "inventory",
+  "warehousing-logistics",
+  "invoice",
+  "tax",
+  "treasury",
+  "manufacturing",
+  "cost-accounting",
+  "budget",
+  "fixed-assets",
+  "consolidation",
+  "approval-workflow",
+  "master-data",
+  "hr"
+ ],
+ "modules": [
+  {
+   "id": "general-ledger",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-payables-fleet",
+    "note": "复式账与过账规则治理：巡检核借贷平衡与余额重算，拍板持事实确认门"
+   },
+   "name_zh": "总账",
+   "name_en": "General Ledger",
+   "state": "delivered",
+   "boundary": "复式事件账：借贷必平由 DB 约束强制、余额确定性重算、已落账 append-only、更正只走冲正。分录由事件经版本化过账规则产出，不是原始入口。**四表已交付**（change: add-financial-statements / add-cash-flow-statement）：试算平衡表（每科目借/贷/余额 + 借贷平衡断言）、利润表（收入 − 营业成本 − 期间费用 = 营业利润）、资产负债表（资产 / 负债 / 权益 / 未结转损益，**自带平衡断言**，表外科目不猜类型、判不平并点名），按维度费用表（未标注维度单列），以及**现金流量表**（直接法：逐笔按对手科目归入经营/投资/筹资，多对手行按金额分摊且逐笔随 `txnId` 可核，双方都是现金的内部调拨单列不计类，**自证「三类净额之和 == 期末现金 − 期初现金」**，不等时报差额与未归类科目、绝不调明细凑平；**补充资料（间接法）**（change: add-cash-flow-indirect）：净利润 + 折旧/减值/汇兑加回 − 营运资本变动（1100/1200/1300/2000/2100），并断言与直接法经营净额相等——两条独立路径对不上就报差额，不给任何一方凑平；已落账调汇分录不计入营运资本变动，避免同一个 200 既加回又减掉）。四张表全部从分录现算、不落表——资产负债表能平正是账本分类与过账自洽的最强证据。**建账期初已交付**（change: add-opening-balances）：`opening` 把客户带进来的应收/应付/存货等余额一次性搬进账本——**借贷必平**（不平就拒并给差额，绝不拿科目补差、不塞留存收益）、**只此一次**（稳定键 `opening:<租户>` 幂等，第二张会让余额翻倍而它自己是平的）、**仅限空账**（已有分录即拒，事后插入会改写全部历史报表；真需要时须显式 `allow_with_entries` 并给出理由，理由回显留痕）。`preview()` 把已落账期初投影成逐科目余额，账簿期初列必须与它相等。**期间对比已交付**（change: add-report-comparison / add-ytd-comparison）：`comparison` 把三表逐行与基准期间对齐，给出本期 / 基准 / 差额 / 变动率。基准是**封闭集合**（上一期间 / 去年同月 / **本年累计 vs 上年同期累计**，跨年按日历回退，不猜「最近有数的期间」）；累计口径下流量表逐月用同一套单月引擎再累加、现金净增加额按区间两端相减，存量表明确 `notApplicable`（余额是时点数），累计里任一月份不自证就点名 `inconsistentMonths`；**基准为零不给变动率**（除零与写 0% 都是谎，差额照常给）；**没有基准期间不冒充零**（`baselineAvailable=false`，基准值与变动率置空）；差额一律「本期 − 基准」、变动率分母取绝对值（亏损扩大不会被显示成增长）；本期列复用同一报表引擎，MUST NOT 另写一份取数。**账簿已交付**（change: add-ledger-books）：`books` 给出三栏**科目余额表**（期初 / 本期借方 / 本期贷方 / 期末，逐科目 + 合计 + 借贷平衡断言）与**明细账**（逐笔流水带**逐行余额**，「期初 + 借 − 贷 == 期末」自证，行序=业务日期→落账时刻→txn→行号；按行数截断只截显示、合计与期末仍按全量算）。两本账与试算平衡表**同源互证**：科目余额表期末列必须与 `trial_balance` 的余额逐科目相等——三条路径对不上就是有一处算错了，不允许拿任一方遮盖另一方。**期间关账已交付**（change: add-period-close）：分录带独立**业务日期** `booked_on`（与落账时刻 `posted_at` 分开，期间归属因此与会话时区解耦），`accounting_periods` 追加式记录 close/reopen（无可变状态列），**数据库触发器**拒绝业务日期落在已关期间的分录（绕应用层直接 SQL 也进不去），顺序关账（早于目标且未关的期间先拦）、只重开最近一期且须理由，关账写快照（逐科目借/贷/净额/行数 + 借贷合计）并可按快照复算核对（不一致逐科目点名差额）。**期末结转已交付**（change: add-profit-closing）：`closing` 把本期损益逐科目按净额**反方向结平**（收入记借、成本费用记贷），借贷差额计入 `3100 留存收益`（盈利记贷、亏损记借），业务日期取期间末日；结转分录带固定前缀（`source_ref` 以 `close:` 开头），因此**不进利润表与按维度费用表的口径**——否则已结转期间的利润表会显示收入 0、费用 0（那不是这期没赚钱，而是账做完了）；试算平衡表与资产负债表照样包含它，`unclosedProfit` 因此只反映尚未结转的期间。同期间按稳定键 `close:<期间>` 幂等（不重复过账），已关账期间拒绝结转，本期无损益时不生成 0 元分录。工具面（MCP）尚未开这组动作——同其余模板车道，等 REST 面一起接。 **月结清单已交付**（change: add-month-end-checklist / add-profit-closing）：`month_end` 按固定顺序跑「结转出库成本 → 计提折旧 → 计提坏账 → 结转损益」四步，每步只出待确认 proposal，失败即停；期间已关账或期间内有待确认提案时不开跑；**结转损益的基数只认已落账分录**，前序步骤刚出的待确认提案没落账时结转置 `deferred`（少结转一笔费用在报表上看起来完全正常，这才是危险形态）；**关账前置=四步成功且期间内没有任何待确认提案**，关账入口由调用方注入（模板层不实现关账）。`precheck` / `checklist` 只读，逐项给出 `ok|blocker|warning` 与修法。**中国国别包已交付**（change: add-cn-localization-pack）：科目表/税码/报表项目是**数据**（取自 Odoo `l10n_cn` @20.0，出处与 sha256 见 `localization/cn/PROVENANCE.md`，加载期校验，被改过即拒）；增值税用真科目计提（销项 `2221.01.01` / 进项 `2221.01.02`，税率封闭集 13/9/6/5/3/0，价税合计只四舍五入一次）→ 月末把差额转出 `2221.01.07` → `2221.02`（期间幂等）；按《小企业会计准则》出资产负债表与利润表，报表项目按科目码规则聚合，**落不进任何项目的科目必须点名**（`unmapped`+`complete`）——漏项的报表照样平，所以「平」与「完整」分开报；增值税申报口径与账面逐项勾稽（未提供独立申报数时自报「未核对」）。**不做**：大企业准则的报表格式（科目表已进仓）、附加税/个税、金税与全电发票通道。",
+   "evidence": [
     {
-      "id": "general-ledger",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-payables-fleet",
-        "note": "复式账与过账规则治理：巡检核借贷平衡与余额重算，拍板持事实确认门"
-      },
-      "name_zh": "总账",
-      "name_en": "General Ledger",
-      "state": "delivered",
-      "boundary": "复式事件账：借贷必平由 DB 约束强制、余额确定性重算、已落账 append-only、更正只走冲正。分录由事件经版本化过账规则产出，不是原始入口。**四表已交付**（change: add-financial-statements / add-cash-flow-statement）：试算平衡表（每科目借/贷/余额 + 借贷平衡断言）、利润表（收入 − 营业成本 − 期间费用 = 营业利润）、资产负债表（资产 / 负债 / 权益 / 未结转损益，**自带平衡断言**，表外科目不猜类型、判不平并点名），按维度费用表（未标注维度单列），以及**现金流量表**（直接法：逐笔按对手科目归入经营/投资/筹资，多对手行按金额分摊且逐笔随 `txnId` 可核，双方都是现金的内部调拨单列不计类，**自证「三类净额之和 == 期末现金 − 期初现金」**，不等时报差额与未归类科目、绝不调明细凑平；**补充资料（间接法）**（change: add-cash-flow-indirect）：净利润 + 折旧/减值/汇兑加回 − 营运资本变动（1100/1200/1300/2000/2100），并断言与直接法经营净额相等——两条独立路径对不上就报差额，不给任何一方凑平；已落账调汇分录不计入营运资本变动，避免同一个 200 既加回又减掉）。四张表全部从分录现算、不落表——资产负债表能平正是账本分类与过账自洽的最强证据。**建账期初已交付**（change: add-opening-balances）：`opening` 把客户带进来的应收/应付/存货等余额一次性搬进账本——**借贷必平**（不平就拒并给差额，绝不拿科目补差、不塞留存收益）、**只此一次**（稳定键 `opening:<租户>` 幂等，第二张会让余额翻倍而它自己是平的）、**仅限空账**（已有分录即拒，事后插入会改写全部历史报表；真需要时须显式 `allow_with_entries` 并给出理由，理由回显留痕）。`preview()` 把已落账期初投影成逐科目余额，账簿期初列必须与它相等。**期间对比已交付**（change: add-report-comparison / add-ytd-comparison）：`comparison` 把三表逐行与基准期间对齐，给出本期 / 基准 / 差额 / 变动率。基准是**封闭集合**（上一期间 / 去年同月 / **本年累计 vs 上年同期累计**，跨年按日历回退，不猜「最近有数的期间」）；累计口径下流量表逐月用同一套单月引擎再累加、现金净增加额按区间两端相减，存量表明确 `notApplicable`（余额是时点数），累计里任一月份不自证就点名 `inconsistentMonths`；**基准为零不给变动率**（除零与写 0% 都是谎，差额照常给）；**没有基准期间不冒充零**（`baselineAvailable=false`，基准值与变动率置空）；差额一律「本期 − 基准」、变动率分母取绝对值（亏损扩大不会被显示成增长）；本期列复用同一报表引擎，MUST NOT 另写一份取数。**账簿已交付**（change: add-ledger-books）：`books` 给出三栏**科目余额表**（期初 / 本期借方 / 本期贷方 / 期末，逐科目 + 合计 + 借贷平衡断言）与**明细账**（逐笔流水带**逐行余额**，「期初 + 借 − 贷 == 期末」自证，行序=业务日期→落账时刻→txn→行号；按行数截断只截显示、合计与期末仍按全量算）。两本账与试算平衡表**同源互证**：科目余额表期末列必须与 `trial_balance` 的余额逐科目相等——三条路径对不上就是有一处算错了，不允许拿任一方遮盖另一方。**期间关账已交付**（change: add-period-close）：分录带独立**业务日期** `booked_on`（与落账时刻 `posted_at` 分开，期间归属因此与会话时区解耦），`accounting_periods` 追加式记录 close/reopen（无可变状态列），**数据库触发器**拒绝业务日期落在已关期间的分录（绕应用层直接 SQL 也进不去），顺序关账（早于目标且未关的期间先拦）、只重开最近一期且须理由，关账写快照（逐科目借/贷/净额/行数 + 借贷合计）并可按快照复算核对（不一致逐科目点名差额）。**期末结转已交付**（change: add-profit-closing）：`closing` 把本期损益逐科目按净额**反方向结平**（收入记借、成本费用记贷），借贷差额计入 `3100 留存收益`（盈利记贷、亏损记借），业务日期取期间末日；结转分录带固定前缀（`source_ref` 以 `close:` 开头），因此**不进利润表与按维度费用表的口径**——否则已结转期间的利润表会显示收入 0、费用 0（那不是这期没赚钱，而是账做完了）；试算平衡表与资产负债表照样包含它，`unclosedProfit` 因此只反映尚未结转的期间。同期间按稳定键 `close:<期间>` 幂等（不重复过账），已关账期间拒绝结转，本期无损益时不生成 0 元分录。工具面（MCP）尚未开这组动作——同其余模板车道，等 REST 面一起接。 **月结清单已交付**（change: add-month-end-checklist / add-profit-closing）：`month_end` 按固定顺序跑「结转出库成本 → 计提折旧 → 计提坏账 → 结转损益」四步，每步只出待确认 proposal，失败即停；期间已关账或期间内有待确认提案时不开跑；**结转损益的基数只认已落账分录**，前序步骤刚出的待确认提案没落账时结转置 `deferred`（少结转一笔费用在报表上看起来完全正常，这才是危险形态）；**关账前置=四步成功且期间内没有任何待确认提案**，关账入口由调用方注入（模板层不实现关账）。`precheck` / `checklist` 只读，逐项给出 `ok|blocker|warning` 与修法。**中国国别包已交付**（change: add-cn-localization-pack）：科目表/税码/报表项目是**数据**（取自 Odoo `l10n_cn` @20.0，出处与 sha256 见 `localization/cn/PROVENANCE.md`，加载期校验，被改过即拒）；增值税用真科目计提（销项 `2221.01.01` / 进项 `2221.01.02`，税率封闭集 13/9/6/5/3/0，价税合计只四舍五入一次）→ 月末把差额转出 `2221.01.07` → `2221.02`（期间幂等）；按《小企业会计准则》出资产负债表与利润表，报表项目按科目码规则聚合，**落不进任何项目的科目必须点名**（`unmapped`+`complete`）——漏项的报表照样平，所以「平」与「完整」分开报；增值税申报口径与账面逐项勾稽（未提供独立申报数时自报「未核对」）。**不做**：大企业准则的报表格式（科目表已进仓）、附加税/个税、金税与全电发票通道。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0001_baseline.sql",
-          "contains": "erp_assert_txn_balanced"
-        },
-        {
-          "kind": "tool",
-          "ref": "query_balance"
-        },
-        {
-          "kind": "tool",
-          "ref": "post_event"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0009_posting_rules.sql",
-          "contains": "posting_rules_one_active"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/statements.py",
-          "contains": "def balance_sheet"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/statements.py",
-          "contains": "def cash_flow"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0014_period_close.sql",
-          "contains": "erp_assert_period_open"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/periods.py",
-          "contains": "def close"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/month_end.py",
-          "contains": "class MonthEndChecklist"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/closing.py",
-          "contains": "class PeriodClosing"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/books.py",
-          "contains": "class LedgerBooks"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/opening.py",
-          "contains": "class OpeningBalances"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/localization.py",
-          "contains": "class CnPack"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/cn_statements.py",
-          "contains": "class CnStatements"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/localization/cn/PROVENANCE.md",
-          "contains": "Odoo"
-        }
-      ],
-      "claims": [
-        "ledger.double-entry",
-        "ledger.idempotent",
-        "tenant.isolation",
-        "event.append-only-facts",
-        "posting.versioned-rules"
-      ]
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0001_baseline.sql",
+     "contains": "erp_assert_txn_balanced"
     },
     {
-      "id": "receivables-payables",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-payables-fleet",
-        "note": "应收应付与信用占用派生：巡检核 1300 余额与占用到期"
-      },
-      "name_zh": "应收应付",
-      "name_en": "AR/AP",
-      "state": "delivered",
-      "boundary": "科目级应收应付与余额由分录重算；信用占用从 1300 应收余额派生。**应收账龄已交付**（change: add-receivable-aging）与**应付账龄已交付**（change: add-payable-aging）：两侧**共用同一份** FIFO 核销与分桶实现，只把「开放项方向」参数化（应收借方 / 应付贷方），默认科目 1100 / 2000，分桶 0-30/31-60/61-90/91+，未标维度单列 `unattributed`；多收报 `creditBalance`、多付报 `debitBalance`（都不出负账龄），各桶合计 − 多收/多付必须等于科目净额（`consistent`，不等就如实报不调桶）。口径明说未做逐票匹配。**未做**：坏账计提（需客户政策）与催收流程（需渠道）。 **坏账计提已交付**（change: add-bad-debt-provision）：按账龄分档计提应收减值——口径 `bad_debt_method` 在册（`aging-rate` 已实现，个别认定/直接核销如实 `NOT_WIRED`），分档费率由人工登记（追加式修订，边界递增、率∈[0,1]、末档覆盖无限期，程序不得自设）；计提额 = Σ(账龄桶 × 费率) 与账上 `1231` 比较取**增量**（借 `6602` / 贷 `1231`，减少记反向），业务日期取期间末日、按期间幂等，已确认后改金额报「跨期调整」；报表按净额（`1100 − 1231`）呈现且资产负债表平衡断言继续成立。**往来对账单已交付**（change: add-party-statement）：`books.party_statement(维度键, 维度值, 期间)` 把同一往来方的往来明细**跨科目**串成一条线（应收/收入/回款都在一张单上），逐行给**该科目**的余额（各科目相加恒为零，看往来余额看应收/应付那一行），并给分科目小计与合计。指定 `accounts` 时**对回总账**：本单期末 + 该科目未标该维度的净额 == 总账期末，不等就点名差额、绝不把差额摊给某个往来方；未指定科目时明说未做总账对账。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0002_universal_accounts.sql",
-          "contains": "universal_accounts"
-        },
-        {
-          "kind": "tool",
-          "ref": "query_credit"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/aging.py",
-          "contains": "class PayableAging"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0015_bad_debt_accounts.sql",
-          "contains": "1231"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/bad_debt.py",
-          "contains": "class BadDebtLane"
-        }
-      ],
-      "claims": [
-        "ledger.double-entry"
-      ],
-      "blocker": "科目级应收应付已交付，**应收/应付账龄与坏账计提都已交付**；仍缺的只有**催收流程**（要渠道：短信/企微/电话记录）与**个别认定/直接核销**两种计提方法（要逐户评估数据与核销审批链）。三者都不是引擎能猜的：前者是渠道接入，后两者是客户的管理流程。"
+     "kind": "tool",
+     "ref": "query_balance"
     },
     {
-      "id": "multi-currency",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-payables-fleet",
-        "note": "汇率出处与折算差异核对：巡检抓无出处汇率，拍板定折算口径"
-      },
-      "name_zh": "多币种与汇率",
-      "name_en": "Multi-currency",
-      "state": "delivered",
-      "boundary": "分录记原币 + 本位币折算，汇率带 as_of 与出处；无出处汇率由 DB 约束拒绝。汇率事实做种走 fx_facts（可复用既有观测流）。 **期末调汇已交付**（change: add-fx-revaluation）：`fx_revaluation` 按登记好的**期末汇率**把外币**货币性项目**（现金/应收/在途结算款/应付/预收暂收）重述到期末汇率，差额入 `6603 汇兑损益`（期间费用，利润表单列一行）。期末汇率由人工登记且**必须带出处**（同坏账费率：外部事实、程序不得自设，修订留痕）；缺汇率就拒并点名币种，**不回落历史汇率**（那样调汇等于没调）；存货/固定资产/折旧/坏账准备按历史成本或估计计量，**不重述**。判据是差额不是状态：调汇落账后账上本位币已等于外币×期末汇率，重跑差额自然为零，汇率修订后只调新增差额。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0005_billing_fx_provenance.sql",
-          "contains": "fx"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0001_baseline.sql",
-          "contains": "erp_fx_unsourced"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/fx_revaluation.py",
-          "contains": "class FxRevaluation"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0016_fx_accounts.sql",
-          "contains": "6603"
-        }
-      ],
-      "claims": [
-        "ledger.fx-provenance"
-      ]
+     "kind": "tool",
+     "ref": "post_event"
     },
     {
-      "id": "reconciliation",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-invoice-fleet",
-        "note": "两源逐笔对齐与四类差异定性，差异单交人工确认"
-      },
-      "name_zh": "对账",
-      "name_en": "Reconciliation",
-      "state": "delivered",
-      "boundary": "只读滩头：两源流水逐笔对齐，四类差异（缺失/多余/金额不符/状态不符）各带双侧原始引用，对外部系统零写入。可指向外部两源，也可指向内部「事件流 vs 分录流」。",
-      "evidence": [
-        {
-          "kind": "tool",
-          "ref": "run_reconciliation"
-        },
-        {
-          "kind": "tool",
-          "ref": "get_recon_report"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0006_recon_task_request.sql",
-          "contains": "request"
-        }
-      ],
-      "claims": [
-        "recon.readonly-four-diffs",
-        "recon.event-vs-entry"
-      ]
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0009_posting_rules.sql",
+     "contains": "posting_rules_one_active"
     },
     {
-      "id": "billing",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-billing-fleet",
-        "note": "计费规则版本治理：拟稿 → 审批上线 → 快照重算与红冲留痕"
-      },
-      "name_zh": "计费",
-      "name_en": "Billing",
-      "state": "delivered",
-      "boundary": "规则版本化 + 人工审批上线 + 冲突拦截 + 事件/期间快照计费（幂等可重算）+ 红冲留痕 + 四层溯源 + 无出处费率拒绝。落账走 billing-engine 机器车道 proposal，不绕过确认门。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0003_billing.sql",
-          "contains": "billing_rules"
-        },
-        {
-          "kind": "tool",
-          "ref": "bill_event"
-        },
-        {
-          "kind": "tool",
-          "ref": "bill_period_snapshot"
-        }
-      ],
-      "claims": [
-        "billing.event"
-      ]
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/statements.py",
+     "contains": "def balance_sheet"
     },
     {
-      "id": "credit",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-credit-fleet",
-        "note": "额度占用/释放巡检，超额拦截走确认门"
-      },
-      "name_zh": "信用额度",
-      "name_en": "Credit",
-      "state": "delivered",
-      "boundary": "available = limit − 1300 应收余额（分录重算）− active 占用；占用为备忘性质不写复式分录；额度不足带明细拒绝。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0004_credit_reservation_expiry.sql",
-          "contains": "credit_reservations"
-        },
-        {
-          "kind": "tool",
-          "ref": "reserve_credit"
-        }
-      ],
-      "claims": []
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/statements.py",
+     "contains": "def cash_flow"
     },
     {
-      "id": "sales-orders",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-order-to-cash-fleet",
-        "note": "能力在行业模板资产的页面集与端点里（templates/supply-chain/pagesets，UE 商城 24/24、SE 业务员台 16/17）；团队只做日常单据一致性核对，不实现行业订单规则"
-      },
-      "name_zh": "销售与订单",
-      "name_en": "Sales & Orders",
-      "state": "template_configured",
-      "boundary": "订单与销售面在行业模板的页面集与端点里（UE 商城 24/24、SE 业务员台 16/17）；内核只记 order_placed 事件与据此产生的金额事实，不实现行业订单规则。售后（退/换/补）走两段：客户侧申请由 UE 售后车道受理为**流程记录**（不进事件层，申请不等于退货入库）；运营侧处置由 SE 售后台推进（submitted→accepted→processing→completed/rejected），完成态必须绑定已确认的入库/出库单，数量事实经库存作业车道产生；处置审计写 `aftersale.disposition_recorded`（requires_posting=false）。线索与拜访由 SE CRM 车道受理为**流程记录**（`record=lead/visit`），同样不进事件层：见了一条线索不是拿到一个客户，登记一次拜访不是产生一笔订单。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/templates/supply-chain/pagesets/ue-commerce/manifest.json"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "POST /erp/supply-chain/v1/ue/orders"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "POST /erp/supply-chain/v1/ue/aftersale-requests"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0023_aftersale_disposition_event.sql"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "GET /erp/supply-chain/v1/se/leads"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "POST /erp/supply-chain/v1/se/visits"
-        }
-      ],
-      "claims": [
-        "templates.four-piece",
-        "connector.single-egress",
-        "connector.three-state",
-        "templates.extension-packs",
-        "sales.aftersale-disposition"
-      ]
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0014_period_close.sql",
+     "contains": "erp_assert_period_open"
     },
     {
-      "id": "purchase",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-order-to-cash-fleet",
-        "note": "采购单与到货通知在行业模板的 SP 供应商面（templates/supply-chain，实现 8/14）；团队核对单据与到货回流，不代供应商操作"
-      },
-      "name_zh": "采购",
-      "name_en": "Procurement",
-      "state": "template_configured",
-      "boundary": "采购单与到货通知在 SP 供应商面（实现 8/14，其余如实 501）。到货落 goods_received 事件后可投影库存并可过账。",
-      "evidence": [
-        {
-          "kind": "endpoint",
-          "ref": "POST /erp/supply-chain/v1/sp/purchase-orders"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "POST /erp/supply-chain/v1/sp/arrival-notices"
-        },
-        {
-          "kind": "tool",
-          "ref": "ingest_event"
-        }
-      ],
-      "claims": [
-        "templates.four-piece",
-        "connector.single-egress",
-        "connector.three-state",
-        "templates.extension-packs"
-      ]
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/periods.py",
+     "contains": "def close"
     },
     {
-      "id": "inventory",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-fact-intake-fleet",
-        "note": "事实接入与数量面投影：事件缺字段巡检、批次/序列号核数"
-      },
-      "name_zh": "库存（数量面）",
-      "name_en": "Inventory",
-      "state": "delivered",
-      "boundary": "数量面由事件 + 对象投影回答：数量/单位/批次/序列号/仓库/在途均可表达，余额可全量重算并带水位；REST 面经 `GET /sp/inventory` 只读暴露该余额（按供货范围收口，不是跨供应商全表）。**谁产生这些事实**：入库/出库/调拨/盘点四类作业单由模板层库存作业车道（`inventory.py`）写成拟稿事件（复用 goods_received / goods_issued / goods_adjusted，不新增事件类型），过确认门后投影、再按过账规则落账；出库与调拨先核可用量，不写出负库存。这层的**对外 REST 面尚未接**（需仓库页面集，卡在页面集注册表），当前只能经内核/服务侧调用，页面不可达——不宣称页面可用。上游 WMS 读取仍需一次接入（provider 缺口另记，不在本矩阵）。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0008_objects.sql",
-          "contains": "object_balances"
-        },
-        {
-          "kind": "tool",
-          "ref": "query_object_balance"
-        },
-        {
-          "kind": "tool",
-          "ref": "project_event"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/inventory.py",
-          "contains": "class InventoryLane"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "GET /erp/supply-chain/v1/sp/inventory"
-        }
-      ],
-      "claims": [
-        "inventory.quantity-face",
-        "inventory.operations-lane"
-      ]
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/month_end.py",
+     "contains": "class MonthEndChecklist"
     },
     {
-      "id": "warehousing-logistics",
-      "owner": {
-        "kind": "fleet",
-        "ref": "supply-chain-warehousing-fleet",
-        "note": "既有仓配舰队承担 CP 承运商面与仓内作业回流"
-      },
-      "name_zh": "仓储与物流",
-      "name_en": "Warehousing & Logistics",
-      "state": "template_configured",
-      "boundary": "运单、月台预约、提货打卡、签收上报在 CP 承运商面（实现 8/12，其余如实 501）。仓储**作业执行**（库位管理、拣货路径、波次）不在内核；但作业产生的**数量事实**（入库/出库/调拨/盘点）经库存作业车道进数量面——执行在外、事实在内，是两件事。",
-      "evidence": [
-        {
-          "kind": "endpoint",
-          "ref": "POST /erp/supply-chain/v1/cp/waybills"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/templates/supply-chain/pagesets/cp-carrier/manifest.json"
-        }
-      ],
-      "claims": [
-        "templates.four-piece",
-        "connector.single-egress",
-        "connector.three-state"
-      ]
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/closing.py",
+     "contains": "class PeriodClosing"
     },
     {
-      "id": "invoice",
-      "owner": {
-        "kind": "none",
-        "reason": "开票**申请**面与**回执**面都已实现（拟稿车道 + 确认门 + 回执录入/号码唯一/金额核对/未开票清单）；仍缺金蝶开票直连 action 与运营侧审核页（REST 待页面集）。票据本体归客户既有渠道——格子整体能力等那条直连通道，故不给团队承担者"
-      },
-      "name_zh": "发票",
-      "name_en": "Invoicing",
-      "state": "needs_onboarding",
-      "boundary": "开票三段都已实现（引擎层）：①**申请**——客户提交（对账单/订单引用 + 抬头 + 税号）→ 内核拟稿车道落 `invoice_requested` pending → 确认门拍板 → 客户侧看到 accepted/rejected（状态是内核投影，不留第二份台账）；②**审核值守**——巡检岗报积压、拍板岗唯一持门；③**回执**（change: add-invoice-receipt-lane）——票开出来之后登记号码/开票日期/价税合计/税额/渠道，同租户票号唯一（撞号点名归属）、金额按推定值核对为 matched/mismatched/unverified、未开票清单只列已通过且无有效回执的申请、作废留痕且号可重开。票据**本体**仍由客户既有合规渠道出具：不自研开票、不代开票据、不生成票据文件——这是边界不是缺口。**发票台账与抵扣资格已交付**（change: add-cn-invoice-register）：按「方向+票种+号码」幂等登记销项/进项票（票种封闭集：专票/普票/全电专票/全电普票/海关缴款书），`certify` 记录勾选认证这一人工事实；**抵扣资格 = 可抵票种 且 已认证**——普票不可抵（税额并入成本，不挂「待抵扣」：那会让资产虚增且永远抵不掉），可抵票种未认证归「待认证」；采购过账按台账判定，同一张进项票不得抵两次；销项按「税率 × 票种」分列（对应申报表附列资料一）；台账与账上 `2221.01.02` 勾稽，手工直接记进项的差额点名。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0007_business_events.sql",
-          "contains": "invoice_requested"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "POST /erp/supply-chain/v1/ue/invoice-requests"
-        },
-        {
-          "kind": "endpoint",
-          "ref": "GET /erp/supply-chain/v1/ue/invoice-requests"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/invoice_receipt.py",
-          "contains": "class InvoiceReceiptLane"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/cn_invoice.py",
-          "contains": "class CnInvoiceBook"
-        }
-      ],
-      "claims": [],
-      "blocker": "只剩**执行通道的直连那一端**与**运营侧审核页**：金蝶 provider 补开票直连 action（凭据 + provider 契约），以及页面集注册表里的审核/回执页（REST 面卡在 paas 页面集注册表）。回执面已交付——线下/电子税局开票的文件今天就能录，「谁还没开票」今天就能问；金蝶直连到位后只是同一条车道多一个录入来源，不返工。另新增**进项抵扣资格**这一层：以前拿到票就记进项（普票也记，等于少缴税），现在按票种+认证判定，不可抵的税进成本、待认证的单列——这层不依赖任何通道，今天就能用。",
-      "intake": {
-        "kind": "connector",
-        "doc": "fd-erp-vertical-templates/docs/connector-onboarding-supply-chain.md",
-        "note": "申请面与回执面已实现；剩「已开票」的直连通道。线下回执录入已可选（无需 provider），故该项不再是阻塞——要自动开票才需金蝶 action。",
-        "questions": [
-          {
-            "id": "invoice_channel",
-            "ask": "开票执行通道",
-            "why": "票据本体不在平台出，通道决定我们只记申请还是能回写票号",
-            "options": [
-              {
-                "value": "kingdee-action",
-                "zh": "金蝶开票直连 action",
-                "impact": "可自动开票并回写票号；需金蝶 provider 补 action 与凭据"
-              },
-              {
-                "value": "customer-offline-receipt",
-                "zh": "客户线下开票回执录入",
-                "impact": "平台只登记回执（票号/金额/日期）；不代开票，控风险最低"
-              },
-              {
-                "value": "manual-upload",
-                "zh": "人工上传票据影像",
-                "impact": "需要中台文件服务上传契约；影像仅存引用"
-              }
-            ]
-          }
-        ],
-        "inputs": [],
-        "derived": [
-          "connector:kingdee/invoice-issue",
-          "schema:invoice-receipt"
-        ]
-      }
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/books.py",
+     "contains": "class LedgerBooks"
     },
     {
-      "id": "tax",
-      "owner": {
-        "kind": "none",
-        "reason": "税务申报绑定税局/电子发票合规路径，自研即触碰代开与申报责任"
-      },
-      "name_zh": "税务申报",
-      "name_en": "Tax Filing",
-      "state": "not_doing",
-      "boundary": "不自研税务申报。账内可记录发票类事件并参与对账；申报**数据**已能算出（增值税、附加税、所得税预缴与月度税表逐项勾稽，见 erp-cn-localization），申报**提交**仍走客户既有渠道。",
-      "evidence": [],
-      "claims": [
-        "invoice.tax-return"
-      ],
-      "reason": "税务申报需与税局/电子发票合规路径绑定，自研即触碰代开与申报责任；在中国电子发票合规路径确定前不作为能力提供",
-      "decided_by": "openspec/specs/erp-board/spec.md#开票税务能力挂账如实守界",
-      "review_by": "2027-06-30"
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/opening.py",
+     "contains": "class OpeningBalances"
     },
     {
-      "id": "treasury",
-      "owner": {
-        "kind": "none",
-        "reason": "二清红线：平台不触碰资金归集与分账执行"
-      },
-      "name_zh": "资金与出纳",
-      "name_en": "Treasury",
-      "state": "not_doing",
-      "boundary": "只产出对账结果与核对指令；不提供资金池、代收代付、分账执行。资金归集与分账走客户自选的持牌通道。",
-      "evidence": [],
-      "claims": [
-        "funds.execution",
-        "shares.no-fund-execution"
-      ],
-      "reason": "二清红线：平台不得触碰资金归集与分账执行",
-      "decided_by": "openspec/specs/erp-board/spec.md#资金合规红线",
-      "review_by": "2027-06-30"
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/localization.py",
+     "contains": "class CnPack"
     },
     {
-      "id": "manufacturing",
-      "owner": {
-        "kind": "none",
-        "reason": "基础生产闭环已由模板车道交付；仍缺的工艺路线/产能排程/MRP 需客户主数据与排产口径，无锚点客户前不扩"
-      },
-      "name_zh": "生产制造",
-      "name_en": "Manufacturing / MRP",
-      "state": "needs_onboarding",
-      "boundary": "**已交付基础生产闭环**（change: add-manufacturing-orders）：BOM 人工单层登记（自引用拒、同组件重复拒、修订追加式不覆盖历史）→ 工单按 BOM 展开（`ref` 幂等，重复下单返回首单）→ 领料（单位成本**必须人工给**，缺失即拒；非 BOM 组件拒；超领如实点名而不是拦死）→ 完工（单位成本 = 累计归集 ÷ **计划数量**，累计超计划拒、未归集拒）→ 在制品对账（`status` 同时给台账在制品与**账上** `1401` 按 `production_order` 维度汇总的净额，不一致如实报差并给差额，不粉饰为 0）。落账走 proposal：领料借 1401 / 贷 1200，完工借 1200 / 贷 1401，只出待确认提案、不过门不落账。**不提供**：多级 BOM 展开、工艺路线（routing）、产能排程与负荷平衡、MRP 净需求运算、制造费用分摊进在制品（当前只做直接成本，间接费用留在期间费用）、标准成本与实际成本差异分析、批次/序列号追溯。原材料与成品共用 `1200 存货`：生产的实质是「存货构成变了、总额没变」，故完工后 1200 净额回到原值——要看构成需按 SKU 走数量面 `objects/object_balances`。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/manufacturing.py",
-          "contains": "class ManufacturingLane"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/manufacturing.py",
-          "contains": "def status"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0017_wip_account.sql",
-          "contains": "1401"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/dimensions.py",
-          "contains": "production_order"
-        }
-      ],
-      "claims": [],
-      "blocker": "基础闭环已交付并过真库装配验收（台账在制品 == 账上 1401 工单维度净额，完工后归零）；仍缺的是**客户主数据与排产口径**：①多级 BOM 与工艺路线（单层够做简装/组装，多级要递归展开与损耗率）；②产能与排程（工单优先级、设备/工作中心日历、负荷平衡）；③MRP 净需求（要看现有库存、在途、安全库存，才能算出该采购/该生产多少）；④制造费用分摊基准（不分摊则单位成本只含直接材料，与本量利口径不同）。以上都不影响当前闭环运行——领料与完工的单位成本由人给，账不会错；缺的是「自动算出来」。",
-      "intake": {
-        "kind": "customer-decision",
-        "note": "以下口径决定「多级展开与成本归集」怎么算；材料到位前，单层 BOM + 人工单位成本已可完整跑一轮生产。",
-        "questions": [
-          {
-            "id": "bom_depth",
-            "ask": "BOM 层级",
-            "why": "单层只能直采直产；多级要递归展开并按层级归集成本，缺少中间件库存会把成本算到错误层级",
-            "options": [
-              {
-                "value": "single-level",
-                "zh": "单层 BOM（当前）",
-                "impact": "工单只领一层组件；组件本身若也是自制件，其成本需由上一张工单结转到组件领用价"
-              },
-              {
-                "value": "multi-level",
-                "zh": "多级 BOM",
-                "impact": "按层级递归展开到最底层物料；需中间件库存与逐层成本结转，展开算法与循环检测要一并做"
-              }
-            ]
-          },
-          {
-            "id": "issue_costing",
-            "ask": "领料单位成本来源",
-            "why": "直接决定借记 1401 的金额，也决定在制品与账上能否对上；不同来源的差异会长期留在 1401",
-            "options": [
-              {
-                "value": "manual",
-                "zh": "人工逐单给（当前）",
-                "impact": "每次领料必须写 unit_cost，缺失即拒；口径最透明，但依赖录入人的取价"
-              },
-              {
-                "value": "cost-engine",
-                "zh": "取成本引擎的出库成本",
-                "impact": "与库存计价同源（加权/先进先出/批次），在制品自动与存货账一致；需先把 SKU 与数量面绑定"
-              },
-              {
-                "value": "standard-cost",
-                "zh": "按标准成本",
-                "impact": "用固定标准价领料，差异单列；便于考核但需维护标准价版本与差异结转口径"
-              }
-            ]
-          },
-          {
-            "id": "overhead_allocation",
-            "ask": "制造费用是否分摊进在制品",
-            "why": "分摊与否决定单位成本是否含间接费用；不分摊则毛利偏高、在制品偏低",
-            "options": [
-              {
-                "value": "direct-only",
-                "zh": "只归集直接材料（当前）",
-                "impact": "1401 只含领料成本；人工与制造费用全部期间化，毛利口径与本量利分析不同"
-              },
-              {
-                "value": "labor-hours",
-                "zh": "按直接人工工时分摊",
-                "impact": "需工时采集；人工密集产线合理，在制品会更接近真实制造成本"
-              },
-              {
-                "value": "machine-hours",
-                "zh": "按机器工时分摊",
-                "impact": "需设备计量；设备密集产线合理，成本随开机时长波动"
-              }
-            ]
-          }
-        ],
-        "inputs": [
-          {
-            "id": "bom_master",
-            "ask": "物料清单（BOM）",
-            "format": "CSV：parent_sku,component_sku,quantity,unit,scrap_rate",
-            "required": true
-          },
-          {
-            "id": "opening_wip",
-            "ask": "首个真实账期的在制品期初（按工单）",
-            "format": "CSV：order_ref,product_sku,planned_quantity,accumulated_cost,as_of",
-            "required": false
-          },
-          {
-            "id": "routing_capacity",
-            "ask": "工艺路线与产能日历（做排程/MRP 时必填）",
-            "format": "CSV：sku,routing_step,work_center,standard_minutes,capacity_per_day",
-            "required": false
-          }
-        ],
-        "derived": [
-          "schema:bom-multilevel",
-          "rule:manufacturing/overhead-allocation",
-          "projection:material-requirement",
-          "report:wip-by-order"
-        ]
-      }
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/cn_statements.py",
+     "contains": "class CnStatements"
     },
     {
-      "id": "cost-accounting",
-      "owner": {
-        "kind": "none",
-        "reason": "成本方法口径未定（加权/先进先出/批次实际），过账规则随口径而变"
-      },
-      "name_zh": "成本核算",
-      "name_en": "Cost Accounting",
-      "state": "needs_onboarding",
-      "boundary": "依赖库存数量面与估值口径；数量面已交付，成本计价已交付（`cost_method` 三法全实现、`provisional_basis` 缺成本不补零、`variance_policy` 差异分类、`close_grain` 结账粒度）；成本方法不再需要客户预先拍板，改口径即可切换（切换只影响切换后的新出库，已出库成本不重算）；**结转通道已交付**（change: add-cost-cogs-posting）：期末把已计价的出库成本汇成一张待确认 proposal（借 5000 营业成本 / 贷 1200 存货，稳定键 `cogs:<期间>`、期间幂等）；成本未知的出库默认整期拒结（结转偏小的营业成本会让毛利虚高且看不出来），部分结转须显式声明并自报被跳过项。",
-      "evidence": [
-        {
-          "kind": "tool",
-          "ref": "query_object_balance"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/cost.py",
-          "contains": "class CostEngine"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/policy.py",
-          "contains": "cost_method"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/cost.py",
-          "contains": "def post_cogs"
-        }
-      ],
-      "claims": [],
-      "blocker": "引擎已交付（成本计价：重放已确认事实，三种方法由口径选择）；仍缺的只有**首个真实账期的期初库存**（无期初则结存金额从零起算，与客户账面对不上）口径已进册且已转 `enforced=true`：`cost_method` / `provisional_basis` / `variance_policy` / `close_grain` 改了会真改变计算（切换只影响切换后的新出库）。",
-      "intake": {
-        "kind": "customer-decision",
-        "note": "成本方法与分摊口径决定过账规则与结转分录；不先定，做出来的成本表与客户账上对不上。",
-        "questions": [
-          {
-            "id": "cost_method",
-            "ask": "成本计价方法",
-            "why": "同一批出入库在三种方法下的单位成本与结存金额都不同，过账规则必须二选一",
-            "options": [
-              {
-                "value": "weighted-average",
-                "zh": "移动加权平均",
-                "impact": "每笔入库后重算单位成本；结存与出库成本按当期平均，差异最小但不反映批次"
-              },
-              {
-                "value": "fifo",
-                "zh": "先进先出",
-                "impact": "出库按最早批次成本结转；涨价期毛利偏低，需要批次/入库时间可追"
-              },
-              {
-                "value": "batch-actual",
-                "zh": "批次实际成本",
-                "impact": "按批次归集实际成本；要求采购与生产按批次绑定，口径最准但录入最重"
-              }
-            ]
-          },
-          {
-            "id": "overhead_allocation",
-            "ask": "制造费用分摊基准",
-            "why": "分摊基准不同则单位成本不同；不分摊会把间接费用留在期间费用里",
-            "options": [
-              {
-                "value": "labor-hours",
-                "zh": "按直接人工工时",
-                "impact": "人工密集产线合理；需工时采集口径"
-              },
-              {
-                "value": "machine-hours",
-                "zh": "按机器工时",
-                "impact": "设备密集产线合理；需设备计量"
-              },
-              {
-                "value": "revenue-share",
-                "zh": "按营收占比",
-                "impact": "无需采集工时，但成本会随售价波动，适合多品类混产"
-              },
-              {
-                "value": "direct-only",
-                "zh": "只记直接成本（不分摊）",
-                "impact": "单位成本只含材料与直接人工；间接费用全部期间化，毛利口径与本量利分析不同"
-              }
-            ]
-          },
-          {
-            "id": "close_grain",
-            "ask": "成本结账粒度",
-            "why": "结账粒度决定成本计算与差异结转的频率",
-            "options": [
-              {
-                "value": "monthly",
-                "zh": "月结",
-                "impact": "标准做法；月内出库按暂估价、月末统一结转差异"
-              },
-              {
-                "value": "weekly",
-                "zh": "周结",
-                "impact": "反馈快，但每周期末要跑一次重算，对账工作量成倍"
-              }
-            ]
-          },
-          {
-            "id": "variance_policy",
-            "ask": "成本差异处理",
-            "why": "标准成本与实际成本的差异往哪去，直接影响当期毛利与存货金额",
-            "options": [
-              {
-                "value": "to-cogs",
-                "zh": "差异当月进营业成本",
-                "impact": "毛利波动直接体现；存货按标准成本列示"
-              },
-              {
-                "value": "capitalize",
-                "zh": "差异按比例资本化进存货",
-                "impact": "存货金额更接近实际成本；期末要做差异分摊"
-              },
-              {
-                "value": "track-only",
-                "zh": "只跟踪不结转",
-                "impact": "差异只进分析报表，不进分录；账实差异会长期留在账上"
-              }
-            ]
-          }
-        ],
-        "inputs": [
-          {
-            "id": "opening_inventory",
-            "ask": "首个真实账期的期初库存",
-            "format": "CSV：sku,quantity,unit,unit_cost,as_of",
-            "required": true
-          },
-          {
-            "id": "bom_routing",
-            "ask": "物料清单与工艺路线（走制造费用分摊时必填）",
-            "format": "CSV：parent_sku,component_sku,quantity,routing_step",
-            "required": false
-          }
-        ],
-        "derived": [
-          "posting-rule:cost-accounting/<cost_method>",
-          "projection:inventory-unit-cost",
-          "report:cost-variance"
-        ]
-      }
-    },
-    {
-      "id": "budget",
-      "owner": {
-        "kind": "none",
-        "reason": "客户预算基数与科目范围未给；维度/期间/控制方式已在册（改口径即可切换）"
-      },
-      "name_zh": "预算",
-      "name_en": "Budgeting",
-      "state": "needs_onboarding",
-      "boundary": "预算在事件内核下是「预算对象 + 期间投影」，无需新内核能力。引擎已交付（change: add-budget-control-lane）：按口径维度与期间登记预算（人工拍板、修订追加式）→ 承诺占用（`hard-block` 拒 / `warn-only` 放行并标记 / `post-audit` 不拦只记）→ 释放 → 执行查询。承诺由预算车道记（带维度）；**实际开支按维度从内核分录汇总**（change: add-ledger-dimensions：分录自该迁移起带 `dimensions`）——同科目同期**未标注维度**的净额单列为 `unattributedActual`，不被静默漏掉。口径词表（`cost-center`）与内核维度键（`cost_center`）显式映射，不靠字符串巧合对齐。**执行整表已交付**（change: add-budget-execution）：`execution(period)` 把「有预算 / 有承诺 / 有实际」三者取并集出一张表，行是（维度值, 科目）；**双执行率**并列——承诺率回答「额度占了多少」、实际率回答「钱花到哪了」，预算未登记时两者为 null（不写 0%）；`remaining = 预算 − max(承诺, 实际)`（承诺与实际会重叠，取大者作保守估计，不做假去重）；**没登记预算却已花钱的科目点名**（`unbudgeted`）——否则「预算合规」只是没查到的假象；`alerts` 按超支/临近阈值（默认 0.9）点名并标触发口径；累计口径按区间求和（月从 1 月、季从首季），未标维度的实际单列不摊给任何维度，结转分录不计入实际。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/budget.py",
-          "contains": "class BudgetBook"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/policy.py",
-          "contains": "budget_control"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0013_analytical_dimensions.sql",
-          "contains": "dimensions"
-        }
-      ],
-      "claims": [],
-      "blocker": "引擎已交付（预算控制：三控制方式 + 两种期间粒度 + 四种维度 + 承诺/释放/执行查询 + 按维度实际与未标注单列）；仍缺的只有**数据**：客户预算基数（CSV：dimension_value,account_code,period,baseline_amount）与纳入预算的科目清单。口径已进册且已转 `enforced=true`。**历史分录没有维度**（不回填，猜出来的归属比没有归属更糟），故按维度实际只覆盖维度迁移之后的落账——跨越切换点的期间需人工看 `unattributedActual`。",
-      "intake": {
-        "kind": "customer-decision",
-        "note": "以下口径已可配置（在册、有消费者），登记预算时按客户选择取值即可；真正阻塞的是预算基数与科目范围。",
-        "questions": [
-          {
-            "id": "budget_dimension",
-            "ask": "预算编制维度",
-            "why": "维度决定预算表的键与超支判定口径",
-            "options": [
-              {
-                "value": "department",
-                "zh": "按部门",
-                "impact": "与组织架构对齐；跨部门项目需再拆一层"
-              },
-              {
-                "value": "project",
-                "zh": "按项目",
-                "impact": "适合项目型业务；常规运营费用难归集"
-              },
-              {
-                "value": "channel",
-                "zh": "按渠道",
-                "impact": "适合销售费用；与费用科目口径可能不一致"
-              },
-              {
-                "value": "cost-center",
-                "zh": "按成本中心",
-                "impact": "与成本核算共用维度，最省重复录入"
-              }
-            ]
-          },
-          {
-            "id": "period_grain",
-            "ask": "预算期间粒度",
-            "why": "粒度决定预算是按年摊到月还是按季考核",
-            "options": [
-              {
-                "value": "monthly",
-                "zh": "月度",
-                "impact": "按月分解，考核细但编制量大"
-              },
-              {
-                "value": "quarterly",
-                "zh": "季度",
-                "impact": "季度考核，月内可调剂；月度对比报表需插值"
-              }
-            ]
-          },
-          {
-            "id": "control_mode",
-            "ask": "预算控制方式",
-            "why": "控制方式决定超预算时系统是拦、是放行标记、还是事后审计",
-            "options": [
-              {
-                "value": "hard-block",
-                "zh": "硬拦：超预算拒绝提交",
-                "impact": "最严；需先给足预算，否则正常业务会被卡住"
-              },
-              {
-                "value": "warn-only",
-                "zh": "警告：放行但标记超支",
-                "impact": "业务不中断；超支进例外清单，靠人跟进"
-              },
-              {
-                "value": "post-audit",
-                "zh": "事后审计：不拦不标，仅出差异报表",
-                "impact": "零阻力；控制力最弱"
-              }
-            ]
-          }
-        ],
-        "inputs": [
-          {
-            "id": "account_scope",
-            "ask": "纳入预算的科目清单",
-            "format": "CSV：account_code,name,is_revenue（或引用内核通用科目表）",
-            "required": true
-          },
-          {
-            "id": "baseline",
-            "ask": "预算基数（上期实际或上期预算 + 调整口径）",
-            "format": "CSV：dimension_key,account_code,period,baseline_amount",
-            "required": true
-          }
-        ],
-        "derived": [
-          "schema:budget-dimensions",
-          "rule:budget-control/<control_mode>",
-          "report:budget-vs-actual"
-        ]
-      }
-    },
-    {
-      "id": "fixed-assets",
-      "owner": {
-        "kind": "none",
-        "reason": "客户资产台账与资本化门槛数值未给；折旧方法与台账归属已在册（改口径即可切换）"
-      },
-      "name_zh": "固定资产",
-      "name_en": "Fixed Assets",
-      "state": "needs_onboarding",
-      "boundary": "折旧引擎已交付（change: add-fixed-assets-lane）：登记受资本化门槛约束 → 折旧计划 → 期末按期间计提（**待确认 proposal**，借费用 / 贷 1602 累计折旧）→ 净值与计划可查可复算。三种方法按口径 `depreciation_method` 全实现（直线/双倍余额递减末期改直线/工作量法），资产可单独指定方法；`asset_ledger_owner` 为 `platform` 时自建台账，为 `customer-readonly` / `customer-writeback` 时如实 `NOT_WIRED`（不假装对接客户资产系统）。内核通用科目已补 `1601 固定资产` / `1602 累计折旧`（迁移 0012，追加幂等）。**不做**处置、减值、重估、在建工程转固——那是另一套判断，等真实需求。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/assets.py",
-          "contains": "class FixedAssetLane"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0012_fixed_assets_accounts.sql",
-          "contains": "1602"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/policy.py",
-          "contains": "depreciation_method"
-        }
-      ],
-      "claims": [],
-      "blocker": "引擎已交付（折旧：三方法 + 期末计提走确认门 + 净值/计划可复算）；仍缺的只有**数据**：客户资产台账（CSV：asset_id,name,category,acquired_on,cost,currency,salvage,useful_life_months）与**资本化门槛数值**（人工登记，程序不得自设）。口径已进册且已转 `enforced=true`：`depreciation_method` / `asset_ledger_owner` 改了会真改变计算。",
-      "intake": {
-        "kind": "customer-decision",
-        "note": "以下口径已可配置（在册、有消费者），登记台账时按客户选择取值即可；真正阻塞的是台账数据与门槛数值。",
-        "questions": [
-          {
-            "id": "depreciation_method",
-            "ask": "折旧方法",
-            "why": "方法不同则每期折旧额与净值不同，过账规则随之不同",
-            "options": [
-              {
-                "value": "straight-line",
-                "zh": "直线法",
-                "impact": "按使用月数均摊；最通用，税务口径常见"
-              },
-              {
-                "value": "double-declining",
-                "zh": "双倍余额递减",
-                "impact": "前期折旧高；需处理最后两年改直线的切换"
-              },
-              {
-                "value": "units-of-production",
-                "zh": "工作量法",
-                "impact": "按实际产量折旧；需采集产量口径"
-              }
-            ]
-          },
-          {
-            "id": "ledger_owner",
-            "ask": "资产台账归属",
-            "why": "台账在谁手里决定我们是自建、只读对账还是回写客户系统",
-            "options": [
-              {
-                "value": "platform",
-                "zh": "平台管台账与折旧",
-                "impact": "本板块自建资产主数据与折旧计划；客户系统不参与"
-              },
-              {
-                "value": "customer-readonly",
-                "zh": "客户系统只读对账",
-                "impact": "平台只读客户资产系统并做核对；折旧由客户系统出"
-              },
-              {
-                "value": "customer-writeback",
-                "zh": "客户系统回写",
-                "impact": "平台算、回写客户系统；需要客户系统开放写接口与回滚口径"
-              }
-            ]
-          }
-        ],
-        "inputs": [
-          {
-            "id": "asset_register",
-            "ask": "固定资产台账",
-            "format": "CSV：asset_id,name,category,acquired_on,cost,currency,salvage,useful_life_months",
-            "required": true
-          },
-          {
-            "id": "capitalization_threshold",
-            "ask": "资本化门槛",
-            "format": "单个数值 + 币种（如 5000 CNY）",
-            "required": true
-          }
-        ],
-        "derived": [
-          "posting-rule:fixed-assets/depreciation-<depreciation_method>",
-          "schema:asset-register",
-          "report:depreciation-schedule"
-        ]
-      }
-    },
-    {
-      "id": "consolidation",
-      "owner": {
-        "kind": "none",
-        "reason": "合并引擎已交付（分主体取数/内部往来抵销/差额单列/平衡断言/抵销入账）；缺的是客户集团结构（主体清单与持股比例）与分录的主体标注——没有真实主体树时并出来的是空报表，故等首个有集团结构的客户接入"
-      },
-      "name_zh": "合并报表",
-      "name_en": "Consolidation",
-      "state": "needs_onboarding",
-      "boundary": "**合并引擎已交付**（change: add-consolidation-engine）：按 `entity` 维度分主体取数 → 内部往来抵销 → 「各主体 → 抵销 → 合并」工作底稿，自带平衡断言（资产 = 负债 + 权益 + 未结转损益）。主体登记人工拍板、追加式修订（持股 ∈ (0,1]、同标识幂等）；未标主体的分录单列 `unattributed` 不摊；`source_ref = elim:` 的分录归抵销列、不计入任何主体；抵销额取双方**较小者**，差额作为 `unmatched` 单列并指明朝向（不抹平），且**扣除已落账抵销**——否则第二次合并会把同一笔再抵一次，资产越并越小而报表照样平。抵销可落成一笔待确认 proposal（业务日期=期间末日、按期间幂等）。口径 `entity_model` / `elimination_scope` 已转 `enforced`（实现 `single-tenant-multi-entity` 与 `intercompany-ar-ap`；`tenant-per-entity` 与含存货/权益两档如实 `NOT_WIRED`），外币主体按口径处理：`none`（默认）直接 `NOT_WIRED` 不按 1:1 混入；`closing-rate` 则**先折算再抵销**（资产/负债期末汇率、损益各期平均、权益发生期期末；缺率即拒并点名，混币分录拒指向先调汇）——顺序不可反，否则内部往来是拿两种币种比大小。折算差额（CTA）进合并权益单列且**不落分录**：它是对报表的折算调整，不是主体发生过的交易。`temporal`（时态法）如实未实现。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/consolidation.py",
-          "contains": "class ConsolidationBook"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/policy.py",
-          "contains": "entity_model"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0013_analytical_dimensions.sql",
-          "contains": "dimensions"
-        }
-      ],
-      "claims": [
-        "tenant.isolation",
-        "ledger.double-entry"
-      ],
-      "blocker": "引擎已交付（分主体取数、内部往来抵销、差额单列、平衡断言、抵销入账）；仍缺的只有**客户数据**：主体清单与持股比例（CSV：entity_id,name,currency,parent_id,ownership_pct）与内部往来对账依据。另两档能力等真实需求：`tenant-per-entity` 要跨租户只读通道，含存货未实现利润/权益的抵销要内部毛利与股权链。外币折算已交付 `closing-rate`（change: add-fx-translation），但 CTA 未按持股拆分归母/少数股东——那要完整股权链（属 `plus-equity` 档）。",
-      "intake": {
-        "kind": "customer-decision",
-        "note": "合并引擎已交付，剩下的是**数据**：先登记主体（`register_entity`，人工），再把分录打上 `entity` 维度；内部往来两侧不等时底稿会单列差额，照着差额去查账。",
-        "questions": [
-          {
-            "id": "entity_model",
-            "ask": "主体模型",
-            "why": "单租户多主体与一主体一租户在账套隔离、权限与对账口径上完全不同",
-            "options": [
-              {
-                "value": "single-tenant-multi-entity",
-                "zh": "单租户多主体",
-                "impact": "一个账套内用 entity 维度区分；合并取数直接，但需防串主体记账"
-              },
-              {
-                "value": "tenant-per-entity",
-                "zh": "一主体一租户",
-                "impact": "隔离最强；合并要跨租户取数，当前内核按租户隔离，需另开只读通道"
-              }
-            ]
-          },
-          {
-            "id": "elimination_scope",
-            "ask": "内部交易抵销范围",
-            "why": "抵销范围决定要做多少张抵销分录与对账工作",
-            "options": [
-              {
-                "value": "intercompany-ar-ap",
-                "zh": "仅内部往来",
-                "impact": "抵销应收应付与内部收入成本；最常见的最小集"
-              },
-              {
-                "value": "plus-inventory-profit",
-                "zh": "往来 + 存货未实现利润",
-                "impact": "多做存货加价抵销；需内部毛利数据"
-              },
-              {
-                "value": "plus-equity",
-                "zh": "往来 + 存货 + 权益",
-                "impact": "含长期股权投资与少数股东权益；接近完整合并"
-              }
-            ]
-          },
-          {
-            "id": "fx_translation",
-            "ask": "外币报表折算",
-            "why": "折算方法决定折算差额进哪里",
-            "options": [
-              {
-                "value": "closing-rate",
-                "zh": "期末汇率法（资产负债表按期末、利润表按平均）",
-                "impact": "差额进其他综合收益；需按期提供汇率"
-              },
-              {
-                "value": "temporal",
-                "zh": "时态法",
-                "impact": "货币性项目按期末、非货币性按历史；差额进当期损益"
-              },
-              {
-                "value": "none",
-                "zh": "不做折算（单一币种集团）",
-                "impact": "不产生折算差额；跨币种时会算错总额"
-              }
-            ]
-          }
-        ],
-        "inputs": [
-          {
-            "id": "entity_list",
-            "ask": "主体清单",
-            "format": "CSV：entity_id,name,currency,parent_id,ownership_pct（登记走 register_entity）",
-            "required": true
-          },
-          {
-            "id": "entity_tagging",
-            "ask": "分录打主体维度",
-            "format": "落账时 dimensions={entity: <entity_id>}；未标注的会在底稿单列 unattributed",
-            "required": true
-          }
-        ],
-        "derived": [
-          "report:consolidated-balance-sheet",
-          "rule:elimination/intercompany-ar-ap"
-        ]
-      }
-    },
-    {
-      "id": "approval-workflow",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-posting-fleet",
-        "note": "确认门与审批上线值守：规则审批、拟稿事件 decide"
-      },
-      "name_zh": "审批流",
-      "name_en": "Approval Workflow",
-      "state": "delivered",
-      "boundary": "已有一等原语：拟落账的 proposal 确认门、拟稿事件的 decide 门、计费规则与过账规则的审批上线。多级/会签/条件路由的通用审批引擎不在本板块。",
-      "evidence": [
-        {
-          "kind": "tool",
-          "ref": "confirm_proposal"
-        },
-        {
-          "kind": "tool",
-          "ref": "decide_event"
-        },
-        {
-          "kind": "tool",
-          "ref": "approve_posting_rule"
-        }
-      ],
-      "claims": [
-        "ledger.double-entry"
-      ]
-    },
-    {
-      "id": "master-data",
-      "owner": {
-        "kind": "fleet",
-        "ref": "erp-order-to-cash-fleet",
-        "note": "通用科目表与行业科目映射在模板资产（universal_accounts + templates/*/account-mapping）；团队只做跨系统主数据偏差定性"
-      },
-      "name_zh": "主数据",
-      "name_en": "Master Data",
-      "state": "template_configured",
-      "boundary": "通用科目表在 universal_accounts；行业科目映射在每个行业模板的 account-mapping；对象身份在 objects（sku/客户/供应商/仓库）。跨系统的物料主数据同步仍走连接器。",
-      "evidence": [
-        {
-          "kind": "file",
-          "ref": "fd-erp-vertical-templates/templates/supply-chain/account-mapping/pack.json"
-        },
-        {
-          "kind": "file",
-          "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0008_objects.sql",
-          "contains": "CREATE TABLE IF NOT EXISTS objects"
-        }
-      ],
-      "claims": [
-        "templates.four-piece"
-      ]
-    },
-    {
-      "id": "hr",
-      "owner": {
-        "kind": "none",
-        "reason": "HR 是独立产品域（个人数据/考勤/薪酬合规），与经营账内核无共用原语"
-      },
-      "name_zh": "人力资源",
-      "name_en": "HR",
-      "state": "not_doing",
-      "boundary": "不提供人事、考勤、薪酬。与 ERP 板块「经营账 + 对账」的定位无关，且薪酬涉及个人数据与合规另一套边界。",
-      "evidence": [],
-      "claims": [],
-      "reason": "HR 是独立产品域（个人数据、考勤、薪酬合规），与经营账内核无共用原语；纳入会稀释板块边界",
-      "decided_by": "user-decision 2026-11-11（核心条线评审：ERP 全覆盖口径定案）",
-      "review_by": "2027-06-30"
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/localization/cn/PROVENANCE.md",
+     "contains": "Odoo"
     }
-  ],
-  "claim_source": "fd-erp-vertical-templates/claims/claims.json",
-  "claims_note": "每个模块可引用 claims 里的 id；not_doing 模块不得引用任何 status=delivered 的 claim（否则「不做」与「宣称已做」矛盾）。反向不强制：delivered 模块可以没有对外 claim（例如库存数量面尚未进入对外口径）。",
-  "board_level_claims": {
-    "market.connector-packs": "市场在架是发布状态（三个行业连接器包的版本与 packId），不是任何单一子模块的能力；它的真源是 publish-record.json，由发布闸核，不由矩阵核。",
-    "agri.traceability": "农业溯源是行业垂类能力（作业记录/批次/匿名展示），不是 ERP 会计子模块；不占二十一个会计模块的任何一格，故以板块级宣称登记并要求证据。"
+   ],
+   "claims": [
+    "ledger.double-entry",
+    "ledger.idempotent",
+    "tenant.isolation",
+    "event.append-only-facts",
+    "posting.versioned-rules"
+   ]
   },
-  "board_level_note": "板块级宣称：不落到单一子模块，故不参与「必须被某个可用模块背书」的判定。豁免必须逐条给理由——没有理由的豁免就是漏洞。"
+  {
+   "id": "receivables-payables",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-payables-fleet",
+    "note": "应收应付与信用占用派生：巡检核 1300 余额与占用到期"
+   },
+   "name_zh": "应收应付",
+   "name_en": "AR/AP",
+   "state": "delivered",
+   "boundary": "科目级应收应付与余额由分录重算；信用占用从 1300 应收余额派生。**应收账龄已交付**（change: add-receivable-aging）与**应付账龄已交付**（change: add-payable-aging）：两侧**共用同一份** FIFO 核销与分桶实现，只把「开放项方向」参数化（应收借方 / 应付贷方），默认科目 1100 / 2000，分桶 0-30/31-60/61-90/91+，未标维度单列 `unattributed`；多收报 `creditBalance`、多付报 `debitBalance`（都不出负账龄），各桶合计 − 多收/多付必须等于科目净额（`consistent`，不等就如实报不调桶）。口径明说未做逐票匹配。**未做**：坏账计提（需客户政策）与催收流程（需渠道）。 **坏账计提已交付**（change: add-bad-debt-provision）：按账龄分档计提应收减值——口径 `bad_debt_method` 在册（`aging-rate` 已实现，个别认定/直接核销如实 `NOT_WIRED`），分档费率由人工登记（追加式修订，边界递增、率∈[0,1]、末档覆盖无限期，程序不得自设）；计提额 = Σ(账龄桶 × 费率) 与账上 `1231` 比较取**增量**（借 `6602` / 贷 `1231`，减少记反向），业务日期取期间末日、按期间幂等，已确认后改金额报「跨期调整」；报表按净额（`1100 − 1231`）呈现且资产负债表平衡断言继续成立。**往来对账单已交付**（change: add-party-statement）：`books.party_statement(维度键, 维度值, 期间)` 把同一往来方的往来明细**跨科目**串成一条线（应收/收入/回款都在一张单上），逐行给**该科目**的余额（各科目相加恒为零，看往来余额看应收/应付那一行），并给分科目小计与合计。指定 `accounts` 时**对回总账**：本单期末 + 该科目未标该维度的净额 == 总账期末，不等就点名差额、绝不把差额摊给某个往来方；未指定科目时明说未做总账对账。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0002_universal_accounts.sql",
+     "contains": "universal_accounts"
+    },
+    {
+     "kind": "tool",
+     "ref": "query_credit"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/aging.py",
+     "contains": "class PayableAging"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0015_bad_debt_accounts.sql",
+     "contains": "1231"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/bad_debt.py",
+     "contains": "class BadDebtLane"
+    }
+   ],
+   "claims": [
+    "ledger.double-entry"
+   ],
+   "blocker": "科目级应收应付已交付，**应收/应付账龄与坏账计提都已交付**；仍缺的只有**催收流程**（要渠道：短信/企微/电话记录）与**个别认定/直接核销**两种计提方法（要逐户评估数据与核销审批链）。三者都不是引擎能猜的：前者是渠道接入，后两者是客户的管理流程。"
+  },
+  {
+   "id": "multi-currency",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-payables-fleet",
+    "note": "汇率出处与折算差异核对：巡检抓无出处汇率，拍板定折算口径"
+   },
+   "name_zh": "多币种与汇率",
+   "name_en": "Multi-currency",
+   "state": "delivered",
+   "boundary": "分录记原币 + 本位币折算，汇率带 as_of 与出处；无出处汇率由 DB 约束拒绝。汇率事实做种走 fx_facts（可复用既有观测流）。 **期末调汇已交付**（change: add-fx-revaluation）：`fx_revaluation` 按登记好的**期末汇率**把外币**货币性项目**（现金/应收/在途结算款/应付/预收暂收）重述到期末汇率，差额入 `6603 汇兑损益`（期间费用，利润表单列一行）。期末汇率由人工登记且**必须带出处**（同坏账费率：外部事实、程序不得自设，修订留痕）；缺汇率就拒并点名币种，**不回落历史汇率**（那样调汇等于没调）；存货/固定资产/折旧/坏账准备按历史成本或估计计量，**不重述**。判据是差额不是状态：调汇落账后账上本位币已等于外币×期末汇率，重跑差额自然为零，汇率修订后只调新增差额。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0005_billing_fx_provenance.sql",
+     "contains": "fx"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0001_baseline.sql",
+     "contains": "erp_fx_unsourced"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/fx_revaluation.py",
+     "contains": "class FxRevaluation"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0016_fx_accounts.sql",
+     "contains": "6603"
+    }
+   ],
+   "claims": [
+    "ledger.fx-provenance"
+   ]
+  },
+  {
+   "id": "reconciliation",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-invoice-fleet",
+    "note": "两源逐笔对齐与四类差异定性，差异单交人工确认"
+   },
+   "name_zh": "对账",
+   "name_en": "Reconciliation",
+   "state": "delivered",
+   "boundary": "只读滩头：两源流水逐笔对齐，四类差异（缺失/多余/金额不符/状态不符）各带双侧原始引用，对外部系统零写入。可指向外部两源，也可指向内部「事件流 vs 分录流」。",
+   "evidence": [
+    {
+     "kind": "tool",
+     "ref": "run_reconciliation"
+    },
+    {
+     "kind": "tool",
+     "ref": "get_recon_report"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0006_recon_task_request.sql",
+     "contains": "request"
+    }
+   ],
+   "claims": [
+    "recon.readonly-four-diffs",
+    "recon.event-vs-entry"
+   ]
+  },
+  {
+   "id": "billing",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-billing-fleet",
+    "note": "计费规则版本治理：拟稿 → 审批上线 → 快照重算与红冲留痕"
+   },
+   "name_zh": "计费",
+   "name_en": "Billing",
+   "state": "delivered",
+   "boundary": "规则版本化 + 人工审批上线 + 冲突拦截 + 事件/期间快照计费（幂等可重算）+ 红冲留痕 + 四层溯源 + 无出处费率拒绝。落账走 billing-engine 机器车道 proposal，不绕过确认门。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0003_billing.sql",
+     "contains": "billing_rules"
+    },
+    {
+     "kind": "tool",
+     "ref": "bill_event"
+    },
+    {
+     "kind": "tool",
+     "ref": "bill_period_snapshot"
+    }
+   ],
+   "claims": [
+    "billing.event"
+   ]
+  },
+  {
+   "id": "credit",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-credit-fleet",
+    "note": "额度占用/释放巡检，超额拦截走确认门"
+   },
+   "name_zh": "信用额度",
+   "name_en": "Credit",
+   "state": "delivered",
+   "boundary": "available = limit − 1300 应收余额（分录重算）− active 占用；占用为备忘性质不写复式分录；额度不足带明细拒绝。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0004_credit_reservation_expiry.sql",
+     "contains": "credit_reservations"
+    },
+    {
+     "kind": "tool",
+     "ref": "reserve_credit"
+    }
+   ],
+   "claims": []
+  },
+  {
+   "id": "sales-orders",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-order-to-cash-fleet",
+    "note": "能力在行业模板资产的页面集与端点里（templates/supply-chain/pagesets，UE 商城 24/24、SE 业务员台 16/17）；团队只做日常单据一致性核对，不实现行业订单规则"
+   },
+   "name_zh": "销售与订单",
+   "name_en": "Sales & Orders",
+   "state": "template_configured",
+   "boundary": "订单与销售面在行业模板的页面集与端点里（UE 商城 24/24、SE 业务员台 16/17）；内核只记 order_placed 事件与据此产生的金额事实，不实现行业订单规则。售后（退/换/补）走两段：客户侧申请由 UE 售后车道受理为**流程记录**（不进事件层，申请不等于退货入库）；运营侧处置由 SE 售后台推进（submitted→accepted→processing→completed/rejected），完成态必须绑定已确认的入库/出库单，数量事实经库存作业车道产生；处置审计写 `aftersale.disposition_recorded`（requires_posting=false）。线索与拜访由 SE CRM 车道受理为**流程记录**（`record=lead/visit`），同样不进事件层：见了一条线索不是拿到一个客户，登记一次拜访不是产生一笔订单。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/templates/supply-chain/pagesets/ue-commerce/manifest.json"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/ue/orders"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/ue/aftersale-requests"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0023_aftersale_disposition_event.sql"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "GET /erp/supply-chain/v1/se/leads"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/se/visits"
+    }
+   ],
+   "claims": [
+    "templates.four-piece",
+    "connector.single-egress",
+    "connector.three-state",
+    "templates.extension-packs",
+    "sales.aftersale-disposition"
+   ]
+  },
+  {
+   "id": "purchase",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-order-to-cash-fleet",
+    "note": "采购单与到货通知在行业模板的 SP 供应商面（templates/supply-chain，实现 8/14）；团队核对单据与到货回流，不代供应商操作"
+   },
+   "name_zh": "采购",
+   "name_en": "Procurement",
+   "state": "template_configured",
+   "boundary": "采购单与到货通知在 SP 供应商面（实现 8/14，其余如实 501）。到货落 goods_received 事件后可投影库存并可过账。",
+   "evidence": [
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/sp/purchase-orders"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/sp/arrival-notices"
+    },
+    {
+     "kind": "tool",
+     "ref": "ingest_event"
+    }
+   ],
+   "claims": [
+    "templates.four-piece",
+    "connector.single-egress",
+    "connector.three-state",
+    "templates.extension-packs"
+   ]
+  },
+  {
+   "id": "inventory",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-fact-intake-fleet",
+    "note": "事实接入与数量面投影：事件缺字段巡检、批次/序列号核数"
+   },
+   "name_zh": "库存（数量面）",
+   "name_en": "Inventory",
+   "state": "delivered",
+   "boundary": "数量面由事件 + 对象投影回答：数量/单位/批次/序列号/仓库/在途均可表达，余额可全量重算并带水位；REST 面经 `GET /sp/inventory` 只读暴露该余额（按供货范围收口，不是跨供应商全表）。**谁产生这些事实**：入库/出库/调拨/盘点四类作业单由模板层库存作业车道（`inventory.py`）写成拟稿事件（复用 goods_received / goods_issued / goods_adjusted，不新增事件类型），过确认门后投影、再按过账规则落账；出库与调拨先核可用量，不写出负库存。这层的**对外 REST 面尚未接**（需仓库页面集，卡在页面集注册表），当前只能经内核/服务侧调用，页面不可达——不宣称页面可用。上游 WMS 读取仍需一次接入（provider 缺口另记，不在本矩阵）。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0008_objects.sql",
+     "contains": "object_balances"
+    },
+    {
+     "kind": "tool",
+     "ref": "query_object_balance"
+    },
+    {
+     "kind": "tool",
+     "ref": "project_event"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/inventory.py",
+     "contains": "class InventoryLane"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "GET /erp/supply-chain/v1/sp/inventory"
+    }
+   ],
+   "claims": [
+    "inventory.quantity-face",
+    "inventory.operations-lane"
+   ]
+  },
+  {
+   "id": "warehousing-logistics",
+   "owner": {
+    "kind": "fleet",
+    "ref": "supply-chain-warehousing-fleet",
+    "note": "既有仓配舰队承担 CP 承运商面与仓内作业回流"
+   },
+   "name_zh": "仓储与物流",
+   "name_en": "Warehousing & Logistics",
+   "state": "template_configured",
+   "boundary": "运单、月台预约、提货打卡、签收上报在 CP 承运商面（实现 8/12，其余如实 501）。仓储**作业执行**（库位管理、拣货路径、波次）不在内核；但作业产生的**数量事实**（入库/出库/调拨/盘点）经库存作业车道进数量面——执行在外、事实在内，是两件事。",
+   "evidence": [
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/cp/waybills"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/templates/supply-chain/pagesets/cp-carrier/manifest.json"
+    }
+   ],
+   "claims": [
+    "templates.four-piece",
+    "connector.single-egress",
+    "connector.three-state"
+   ]
+  },
+  {
+   "id": "invoice",
+   "owner": {
+    "kind": "none",
+    "reason": "开票**申请**面与**回执**面都已实现（拟稿车道 + 确认门 + 回执录入/号码唯一/金额核对/未开票清单）；仍缺金蝶开票直连 action 与运营侧审核页（REST 待页面集）。票据本体归客户既有渠道——格子整体能力等那条直连通道，故不给团队承担者"
+   },
+   "name_zh": "发票",
+   "name_en": "Invoicing",
+   "state": "needs_onboarding",
+   "boundary": "开票三段都已实现（引擎层）：①**申请**——客户提交（对账单/订单引用 + 抬头 + 税号）→ 内核拟稿车道落 `invoice_requested` pending → 确认门拍板 → 客户侧看到 accepted/rejected（状态是内核投影，不留第二份台账）；②**审核值守**——巡检岗报积压、拍板岗唯一持门；③**回执**（change: add-invoice-receipt-lane）——票开出来之后登记号码/开票日期/价税合计/税额/渠道，同租户票号唯一（撞号点名归属）、金额按推定值核对为 matched/mismatched/unverified、未开票清单只列已通过且无有效回执的申请、作废留痕且号可重开。票据**本体**仍由客户既有合规渠道出具：不自研开票、不代开票据、不生成票据文件——这是边界不是缺口。**发票台账与抵扣资格已交付**（change: add-cn-invoice-register）：按「方向+票种+号码」幂等登记销项/进项票（票种封闭集：专票/普票/全电专票/全电普票/海关缴款书），`certify` 记录勾选认证这一人工事实；**抵扣资格 = 可抵票种 且 已认证**——普票不可抵（税额并入成本，不挂「待抵扣」：那会让资产虚增且永远抵不掉），可抵票种未认证归「待认证」；采购过账按台账判定，同一张进项票不得抵两次；销项按「税率 × 票种」分列（对应申报表附列资料一）；台账与账上 `2221.01.02` 勾稽，手工直接记进项的差额点名。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0007_business_events.sql",
+     "contains": "invoice_requested"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/ue/invoice-requests"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "GET /erp/supply-chain/v1/ue/invoice-requests"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/invoice_receipt.py",
+     "contains": "class InvoiceReceiptLane"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/cn_invoice.py",
+     "contains": "class CnInvoiceBook"
+    }
+   ],
+   "claims": [],
+   "blocker": "只剩**执行通道的直连那一端**与**运营侧审核页**：金蝶 provider 补开票直连 action（凭据 + provider 契约），以及页面集注册表里的审核/回执页（REST 面卡在 paas 页面集注册表）。回执面已交付——线下/电子税局开票的文件今天就能录，「谁还没开票」今天就能问；金蝶直连到位后只是同一条车道多一个录入来源，不返工。另新增**进项抵扣资格**这一层：以前拿到票就记进项（普票也记，等于少缴税），现在按票种+认证判定，不可抵的税进成本、待认证的单列——这层不依赖任何通道，今天就能用。",
+   "intake": {
+    "kind": "connector",
+    "doc": "fd-erp-vertical-templates/docs/connector-onboarding-supply-chain.md",
+    "note": "申请面与回执面已实现；剩「已开票」的直连通道。线下回执录入已可选（无需 provider），故该项不再是阻塞——要自动开票才需金蝶 action。",
+    "questions": [
+     {
+      "id": "invoice_channel",
+      "ask": "开票执行通道",
+      "why": "票据本体不在平台出，通道决定我们只记申请还是能回写票号",
+      "options": [
+       {
+        "value": "kingdee-action",
+        "zh": "金蝶开票直连 action",
+        "impact": "可自动开票并回写票号；需金蝶 provider 补 action 与凭据"
+       },
+       {
+        "value": "customer-offline-receipt",
+        "zh": "客户线下开票回执录入",
+        "impact": "平台只登记回执（票号/金额/日期）；不代开票，控风险最低"
+       },
+       {
+        "value": "manual-upload",
+        "zh": "人工上传票据影像",
+        "impact": "需要中台文件服务上传契约；影像仅存引用"
+       }
+      ]
+     }
+    ],
+    "inputs": [],
+    "derived": [
+     "connector:kingdee/invoice-issue",
+     "schema:invoice-receipt"
+    ]
+   }
+  },
+  {
+   "id": "tax",
+   "owner": {
+    "kind": "none",
+    "reason": "税务申报绑定税局/电子发票合规路径，自研即触碰代开与申报责任"
+   },
+   "name_zh": "税务申报",
+   "name_en": "Tax Filing",
+   "state": "not_doing",
+   "boundary": "不自研税务申报。账内可记录发票类事件并参与对账；申报**数据**已能算出（增值税、附加税、所得税预缴与月度税表逐项勾稽，见 erp-cn-localization），申报**提交**仍走客户既有渠道。",
+   "evidence": [],
+   "claims": [
+    "invoice.tax-return"
+   ],
+   "reason": "税务申报需与税局/电子发票合规路径绑定，自研即触碰代开与申报责任；在中国电子发票合规路径确定前不作为能力提供",
+   "decided_by": "openspec/specs/erp-board/spec.md#开票税务能力挂账如实守界",
+   "review_by": "2027-06-30"
+  },
+  {
+   "id": "treasury",
+   "owner": {
+    "kind": "none",
+    "reason": "二清红线：平台不触碰资金归集与分账执行"
+   },
+   "name_zh": "资金与出纳",
+   "name_en": "Treasury",
+   "state": "not_doing",
+   "boundary": "只产出对账结果与核对指令；不提供资金池、代收代付、分账执行。资金归集与分账走客户自选的持牌通道。",
+   "evidence": [],
+   "claims": [
+    "funds.execution",
+    "shares.no-fund-execution"
+   ],
+   "reason": "二清红线：平台不得触碰资金归集与分账执行",
+   "decided_by": "openspec/specs/erp-board/spec.md#资金合规红线",
+   "review_by": "2027-06-30"
+  },
+  {
+   "id": "manufacturing",
+   "owner": {
+    "kind": "none",
+    "reason": "基础生产闭环已由模板车道交付；仍缺的工艺路线/产能排程/MRP 需客户主数据与排产口径，无锚点客户前不扩"
+   },
+   "name_zh": "生产制造",
+   "name_en": "Manufacturing / MRP",
+   "state": "needs_onboarding",
+   "boundary": "**已交付基础生产闭环**（change: add-manufacturing-orders）：BOM 人工单层登记（自引用拒、同组件重复拒、修订追加式不覆盖历史）→ 工单按 BOM 展开（`ref` 幂等，重复下单返回首单）→ 领料（单位成本**必须人工给**，缺失即拒；非 BOM 组件拒；超领如实点名而不是拦死）→ 完工（单位成本 = 累计归集 ÷ **计划数量**，累计超计划拒、未归集拒）→ 在制品对账（`status` 同时给台账在制品与**账上** `1401` 按 `production_order` 维度汇总的净额，不一致如实报差并给差额，不粉饰为 0）。落账走 proposal：领料借 1401 / 贷 1200，完工借 1200 / 贷 1401，只出待确认提案、不过门不落账。**不提供**：多级 BOM 展开、工艺路线（routing）、产能排程与负荷平衡、MRP 净需求运算、制造费用分摊进在制品（当前只做直接成本，间接费用留在期间费用）、标准成本与实际成本差异分析、批次/序列号追溯。原材料与成品共用 `1200 存货`：生产的实质是「存货构成变了、总额没变」，故完工后 1200 净额回到原值——要看构成需按 SKU 走数量面 `objects/object_balances`。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/manufacturing.py",
+     "contains": "class ManufacturingLane"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/manufacturing.py",
+     "contains": "def status"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0017_wip_account.sql",
+     "contains": "1401"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/dimensions.py",
+     "contains": "production_order"
+    }
+   ],
+   "claims": [],
+   "blocker": "基础闭环已交付并过真库装配验收（台账在制品 == 账上 1401 工单维度净额，完工后归零）；仍缺的是**客户主数据与排产口径**：①多级 BOM 与工艺路线（单层够做简装/组装，多级要递归展开与损耗率）；②产能与排程（工单优先级、设备/工作中心日历、负荷平衡）；③MRP 净需求（要看现有库存、在途、安全库存，才能算出该采购/该生产多少）；④制造费用分摊基准（不分摊则单位成本只含直接材料，与本量利口径不同）。以上都不影响当前闭环运行——领料与完工的单位成本由人给，账不会错；缺的是「自动算出来」。",
+   "intake": {
+    "kind": "customer-decision",
+    "note": "以下口径决定「多级展开与成本归集」怎么算；材料到位前，单层 BOM + 人工单位成本已可完整跑一轮生产。",
+    "questions": [
+     {
+      "id": "bom_depth",
+      "ask": "BOM 层级",
+      "why": "单层只能直采直产；多级要递归展开并按层级归集成本，缺少中间件库存会把成本算到错误层级",
+      "options": [
+       {
+        "value": "single-level",
+        "zh": "单层 BOM（当前）",
+        "impact": "工单只领一层组件；组件本身若也是自制件，其成本需由上一张工单结转到组件领用价"
+       },
+       {
+        "value": "multi-level",
+        "zh": "多级 BOM",
+        "impact": "按层级递归展开到最底层物料；需中间件库存与逐层成本结转，展开算法与循环检测要一并做"
+       }
+      ]
+     },
+     {
+      "id": "issue_costing",
+      "ask": "领料单位成本来源",
+      "why": "直接决定借记 1401 的金额，也决定在制品与账上能否对上；不同来源的差异会长期留在 1401",
+      "options": [
+       {
+        "value": "manual",
+        "zh": "人工逐单给（当前）",
+        "impact": "每次领料必须写 unit_cost，缺失即拒；口径最透明，但依赖录入人的取价"
+       },
+       {
+        "value": "cost-engine",
+        "zh": "取成本引擎的出库成本",
+        "impact": "与库存计价同源（加权/先进先出/批次），在制品自动与存货账一致；需先把 SKU 与数量面绑定"
+       },
+       {
+        "value": "standard-cost",
+        "zh": "按标准成本",
+        "impact": "用固定标准价领料，差异单列；便于考核但需维护标准价版本与差异结转口径"
+       }
+      ]
+     },
+     {
+      "id": "overhead_allocation",
+      "ask": "制造费用是否分摊进在制品",
+      "why": "分摊与否决定单位成本是否含间接费用；不分摊则毛利偏高、在制品偏低",
+      "options": [
+       {
+        "value": "direct-only",
+        "zh": "只归集直接材料（当前）",
+        "impact": "1401 只含领料成本；人工与制造费用全部期间化，毛利口径与本量利分析不同"
+       },
+       {
+        "value": "labor-hours",
+        "zh": "按直接人工工时分摊",
+        "impact": "需工时采集；人工密集产线合理，在制品会更接近真实制造成本"
+       },
+       {
+        "value": "machine-hours",
+        "zh": "按机器工时分摊",
+        "impact": "需设备计量；设备密集产线合理，成本随开机时长波动"
+       }
+      ]
+     }
+    ],
+    "inputs": [
+     {
+      "id": "bom_master",
+      "ask": "物料清单（BOM）",
+      "format": "CSV：parent_sku,component_sku,quantity,unit,scrap_rate",
+      "required": true
+     },
+     {
+      "id": "opening_wip",
+      "ask": "首个真实账期的在制品期初（按工单）",
+      "format": "CSV：order_ref,product_sku,planned_quantity,accumulated_cost,as_of",
+      "required": false
+     },
+     {
+      "id": "routing_capacity",
+      "ask": "工艺路线与产能日历（做排程/MRP 时必填）",
+      "format": "CSV：sku,routing_step,work_center,standard_minutes,capacity_per_day",
+      "required": false
+     }
+    ],
+    "derived": [
+     "schema:bom-multilevel",
+     "rule:manufacturing/overhead-allocation",
+     "projection:material-requirement",
+     "report:wip-by-order"
+    ]
+   }
+  },
+  {
+   "id": "cost-accounting",
+   "owner": {
+    "kind": "none",
+    "reason": "成本方法口径未定（加权/先进先出/批次实际），过账规则随口径而变"
+   },
+   "name_zh": "成本核算",
+   "name_en": "Cost Accounting",
+   "state": "needs_onboarding",
+   "boundary": "依赖库存数量面与估值口径；数量面已交付，成本计价已交付（`cost_method` 三法全实现、`provisional_basis` 缺成本不补零、`variance_policy` 差异分类、`close_grain` 结账粒度）；成本方法不再需要客户预先拍板，改口径即可切换（切换只影响切换后的新出库，已出库成本不重算）；**结转通道已交付**（change: add-cost-cogs-posting）：期末把已计价的出库成本汇成一张待确认 proposal（借 5000 营业成本 / 贷 1200 存货，稳定键 `cogs:<期间>`、期间幂等）；成本未知的出库默认整期拒结（结转偏小的营业成本会让毛利虚高且看不出来），部分结转须显式声明并自报被跳过项。",
+   "evidence": [
+    {
+     "kind": "tool",
+     "ref": "query_object_balance"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/cost.py",
+     "contains": "class CostEngine"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/policy.py",
+     "contains": "cost_method"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/cost.py",
+     "contains": "def post_cogs"
+    }
+   ],
+   "claims": [],
+   "blocker": "引擎已交付（成本计价：重放已确认事实，三种方法由口径选择）；仍缺的只有**首个真实账期的期初库存**（无期初则结存金额从零起算，与客户账面对不上）口径已进册且已转 `enforced=true`：`cost_method` / `provisional_basis` / `variance_policy` / `close_grain` 改了会真改变计算（切换只影响切换后的新出库）。",
+   "intake": {
+    "kind": "customer-decision",
+    "note": "成本方法与分摊口径决定过账规则与结转分录；不先定，做出来的成本表与客户账上对不上。",
+    "questions": [
+     {
+      "id": "cost_method",
+      "ask": "成本计价方法",
+      "why": "同一批出入库在三种方法下的单位成本与结存金额都不同，过账规则必须二选一",
+      "options": [
+       {
+        "value": "weighted-average",
+        "zh": "移动加权平均",
+        "impact": "每笔入库后重算单位成本；结存与出库成本按当期平均，差异最小但不反映批次"
+       },
+       {
+        "value": "fifo",
+        "zh": "先进先出",
+        "impact": "出库按最早批次成本结转；涨价期毛利偏低，需要批次/入库时间可追"
+       },
+       {
+        "value": "batch-actual",
+        "zh": "批次实际成本",
+        "impact": "按批次归集实际成本；要求采购与生产按批次绑定，口径最准但录入最重"
+       }
+      ]
+     },
+     {
+      "id": "overhead_allocation",
+      "ask": "制造费用分摊基准",
+      "why": "分摊基准不同则单位成本不同；不分摊会把间接费用留在期间费用里",
+      "options": [
+       {
+        "value": "labor-hours",
+        "zh": "按直接人工工时",
+        "impact": "人工密集产线合理；需工时采集口径"
+       },
+       {
+        "value": "machine-hours",
+        "zh": "按机器工时",
+        "impact": "设备密集产线合理；需设备计量"
+       },
+       {
+        "value": "revenue-share",
+        "zh": "按营收占比",
+        "impact": "无需采集工时，但成本会随售价波动，适合多品类混产"
+       },
+       {
+        "value": "direct-only",
+        "zh": "只记直接成本（不分摊）",
+        "impact": "单位成本只含材料与直接人工；间接费用全部期间化，毛利口径与本量利分析不同"
+       }
+      ]
+     },
+     {
+      "id": "close_grain",
+      "ask": "成本结账粒度",
+      "why": "结账粒度决定成本计算与差异结转的频率",
+      "options": [
+       {
+        "value": "monthly",
+        "zh": "月结",
+        "impact": "标准做法；月内出库按暂估价、月末统一结转差异"
+       },
+       {
+        "value": "weekly",
+        "zh": "周结",
+        "impact": "反馈快，但每周期末要跑一次重算，对账工作量成倍"
+       }
+      ]
+     },
+     {
+      "id": "variance_policy",
+      "ask": "成本差异处理",
+      "why": "标准成本与实际成本的差异往哪去，直接影响当期毛利与存货金额",
+      "options": [
+       {
+        "value": "to-cogs",
+        "zh": "差异当月进营业成本",
+        "impact": "毛利波动直接体现；存货按标准成本列示"
+       },
+       {
+        "value": "capitalize",
+        "zh": "差异按比例资本化进存货",
+        "impact": "存货金额更接近实际成本；期末要做差异分摊"
+       },
+       {
+        "value": "track-only",
+        "zh": "只跟踪不结转",
+        "impact": "差异只进分析报表，不进分录；账实差异会长期留在账上"
+       }
+      ]
+     }
+    ],
+    "inputs": [
+     {
+      "id": "opening_inventory",
+      "ask": "首个真实账期的期初库存",
+      "format": "CSV：sku,quantity,unit,unit_cost,as_of",
+      "required": true
+     },
+     {
+      "id": "bom_routing",
+      "ask": "物料清单与工艺路线（走制造费用分摊时必填）",
+      "format": "CSV：parent_sku,component_sku,quantity,routing_step",
+      "required": false
+     }
+    ],
+    "derived": [
+     "posting-rule:cost-accounting/<cost_method>",
+     "projection:inventory-unit-cost",
+     "report:cost-variance"
+    ]
+   }
+  },
+  {
+   "id": "budget",
+   "owner": {
+    "kind": "none",
+    "reason": "客户预算基数与科目范围未给；维度/期间/控制方式已在册（改口径即可切换）"
+   },
+   "name_zh": "预算",
+   "name_en": "Budgeting",
+   "state": "needs_onboarding",
+   "boundary": "预算在事件内核下是「预算对象 + 期间投影」，无需新内核能力。引擎已交付（change: add-budget-control-lane）：按口径维度与期间登记预算（人工拍板、修订追加式）→ 承诺占用（`hard-block` 拒 / `warn-only` 放行并标记 / `post-audit` 不拦只记）→ 释放 → 执行查询。承诺由预算车道记（带维度）；**实际开支按维度从内核分录汇总**（change: add-ledger-dimensions：分录自该迁移起带 `dimensions`）——同科目同期**未标注维度**的净额单列为 `unattributedActual`，不被静默漏掉。口径词表（`cost-center`）与内核维度键（`cost_center`）显式映射，不靠字符串巧合对齐。**执行整表已交付**（change: add-budget-execution）：`execution(period)` 把「有预算 / 有承诺 / 有实际」三者取并集出一张表，行是（维度值, 科目）；**双执行率**并列——承诺率回答「额度占了多少」、实际率回答「钱花到哪了」，预算未登记时两者为 null（不写 0%）；`remaining = 预算 − max(承诺, 实际)`（承诺与实际会重叠，取大者作保守估计，不做假去重）；**没登记预算却已花钱的科目点名**（`unbudgeted`）——否则「预算合规」只是没查到的假象；`alerts` 按超支/临近阈值（默认 0.9）点名并标触发口径；累计口径按区间求和（月从 1 月、季从首季），未标维度的实际单列不摊给任何维度，结转分录不计入实际。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/budget.py",
+     "contains": "class BudgetBook"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/policy.py",
+     "contains": "budget_control"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0013_analytical_dimensions.sql",
+     "contains": "dimensions"
+    }
+   ],
+   "claims": [],
+   "blocker": "引擎已交付（预算控制：三控制方式 + 两种期间粒度 + 四种维度 + 承诺/释放/执行查询 + 按维度实际与未标注单列）；仍缺的只有**数据**：客户预算基数（CSV：dimension_value,account_code,period,baseline_amount）与纳入预算的科目清单。口径已进册且已转 `enforced=true`。**历史分录没有维度**（不回填，猜出来的归属比没有归属更糟），故按维度实际只覆盖维度迁移之后的落账——跨越切换点的期间需人工看 `unattributedActual`。",
+   "intake": {
+    "kind": "customer-decision",
+    "note": "以下口径已可配置（在册、有消费者），登记预算时按客户选择取值即可；真正阻塞的是预算基数与科目范围。",
+    "questions": [
+     {
+      "id": "budget_dimension",
+      "ask": "预算编制维度",
+      "why": "维度决定预算表的键与超支判定口径",
+      "options": [
+       {
+        "value": "department",
+        "zh": "按部门",
+        "impact": "与组织架构对齐；跨部门项目需再拆一层"
+       },
+       {
+        "value": "project",
+        "zh": "按项目",
+        "impact": "适合项目型业务；常规运营费用难归集"
+       },
+       {
+        "value": "channel",
+        "zh": "按渠道",
+        "impact": "适合销售费用；与费用科目口径可能不一致"
+       },
+       {
+        "value": "cost-center",
+        "zh": "按成本中心",
+        "impact": "与成本核算共用维度，最省重复录入"
+       }
+      ]
+     },
+     {
+      "id": "period_grain",
+      "ask": "预算期间粒度",
+      "why": "粒度决定预算是按年摊到月还是按季考核",
+      "options": [
+       {
+        "value": "monthly",
+        "zh": "月度",
+        "impact": "按月分解，考核细但编制量大"
+       },
+       {
+        "value": "quarterly",
+        "zh": "季度",
+        "impact": "季度考核，月内可调剂；月度对比报表需插值"
+       }
+      ]
+     },
+     {
+      "id": "control_mode",
+      "ask": "预算控制方式",
+      "why": "控制方式决定超预算时系统是拦、是放行标记、还是事后审计",
+      "options": [
+       {
+        "value": "hard-block",
+        "zh": "硬拦：超预算拒绝提交",
+        "impact": "最严；需先给足预算，否则正常业务会被卡住"
+       },
+       {
+        "value": "warn-only",
+        "zh": "警告：放行但标记超支",
+        "impact": "业务不中断；超支进例外清单，靠人跟进"
+       },
+       {
+        "value": "post-audit",
+        "zh": "事后审计：不拦不标，仅出差异报表",
+        "impact": "零阻力；控制力最弱"
+       }
+      ]
+     }
+    ],
+    "inputs": [
+     {
+      "id": "account_scope",
+      "ask": "纳入预算的科目清单",
+      "format": "CSV：account_code,name,is_revenue（或引用内核通用科目表）",
+      "required": true
+     },
+     {
+      "id": "baseline",
+      "ask": "预算基数（上期实际或上期预算 + 调整口径）",
+      "format": "CSV：dimension_key,account_code,period,baseline_amount",
+      "required": true
+     }
+    ],
+    "derived": [
+     "schema:budget-dimensions",
+     "rule:budget-control/<control_mode>",
+     "report:budget-vs-actual"
+    ]
+   }
+  },
+  {
+   "id": "fixed-assets",
+   "owner": {
+    "kind": "none",
+    "reason": "客户资产台账与资本化门槛数值未给；折旧方法与台账归属已在册（改口径即可切换）"
+   },
+   "name_zh": "固定资产",
+   "name_en": "Fixed Assets",
+   "state": "needs_onboarding",
+   "boundary": "折旧引擎已交付（change: add-fixed-assets-lane）：登记受资本化门槛约束 → 折旧计划 → 期末按期间计提（**待确认 proposal**，借费用 / 贷 1602 累计折旧）→ 净值与计划可查可复算。三种方法按口径 `depreciation_method` 全实现（直线/双倍余额递减末期改直线/工作量法），资产可单独指定方法；`asset_ledger_owner` 为 `platform` 时自建台账，为 `customer-readonly` / `customer-writeback` 时如实 `NOT_WIRED`（不假装对接客户资产系统）。内核通用科目已补 `1601 固定资产` / `1602 累计折旧`（迁移 0012，追加幂等）。**不做**处置、减值、重估、在建工程转固——那是另一套判断，等真实需求。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/assets.py",
+     "contains": "class FixedAssetLane"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0012_fixed_assets_accounts.sql",
+     "contains": "1602"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/policy.py",
+     "contains": "depreciation_method"
+    }
+   ],
+   "claims": [],
+   "blocker": "引擎已交付（折旧：三方法 + 期末计提走确认门 + 净值/计划可复算）；仍缺的只有**数据**：客户资产台账（CSV：asset_id,name,category,acquired_on,cost,currency,salvage,useful_life_months）与**资本化门槛数值**（人工登记，程序不得自设）。口径已进册且已转 `enforced=true`：`depreciation_method` / `asset_ledger_owner` 改了会真改变计算。",
+   "intake": {
+    "kind": "customer-decision",
+    "note": "以下口径已可配置（在册、有消费者），登记台账时按客户选择取值即可；真正阻塞的是台账数据与门槛数值。",
+    "questions": [
+     {
+      "id": "depreciation_method",
+      "ask": "折旧方法",
+      "why": "方法不同则每期折旧额与净值不同，过账规则随之不同",
+      "options": [
+       {
+        "value": "straight-line",
+        "zh": "直线法",
+        "impact": "按使用月数均摊；最通用，税务口径常见"
+       },
+       {
+        "value": "double-declining",
+        "zh": "双倍余额递减",
+        "impact": "前期折旧高；需处理最后两年改直线的切换"
+       },
+       {
+        "value": "units-of-production",
+        "zh": "工作量法",
+        "impact": "按实际产量折旧；需采集产量口径"
+       }
+      ]
+     },
+     {
+      "id": "ledger_owner",
+      "ask": "资产台账归属",
+      "why": "台账在谁手里决定我们是自建、只读对账还是回写客户系统",
+      "options": [
+       {
+        "value": "platform",
+        "zh": "平台管台账与折旧",
+        "impact": "本板块自建资产主数据与折旧计划；客户系统不参与"
+       },
+       {
+        "value": "customer-readonly",
+        "zh": "客户系统只读对账",
+        "impact": "平台只读客户资产系统并做核对；折旧由客户系统出"
+       },
+       {
+        "value": "customer-writeback",
+        "zh": "客户系统回写",
+        "impact": "平台算、回写客户系统；需要客户系统开放写接口与回滚口径"
+       }
+      ]
+     }
+    ],
+    "inputs": [
+     {
+      "id": "asset_register",
+      "ask": "固定资产台账",
+      "format": "CSV：asset_id,name,category,acquired_on,cost,currency,salvage,useful_life_months",
+      "required": true
+     },
+     {
+      "id": "capitalization_threshold",
+      "ask": "资本化门槛",
+      "format": "单个数值 + 币种（如 5000 CNY）",
+      "required": true
+     }
+    ],
+    "derived": [
+     "posting-rule:fixed-assets/depreciation-<depreciation_method>",
+     "schema:asset-register",
+     "report:depreciation-schedule"
+    ]
+   }
+  },
+  {
+   "id": "consolidation",
+   "owner": {
+    "kind": "none",
+    "reason": "合并引擎已交付（分主体取数/内部往来抵销/差额单列/平衡断言/抵销入账）；缺的是客户集团结构（主体清单与持股比例）与分录的主体标注——没有真实主体树时并出来的是空报表，故等首个有集团结构的客户接入"
+   },
+   "name_zh": "合并报表",
+   "name_en": "Consolidation",
+   "state": "needs_onboarding",
+   "boundary": "**合并引擎已交付**（change: add-consolidation-engine）：按 `entity` 维度分主体取数 → 内部往来抵销 → 「各主体 → 抵销 → 合并」工作底稿，自带平衡断言（资产 = 负债 + 权益 + 未结转损益）。主体登记人工拍板、追加式修订（持股 ∈ (0,1]、同标识幂等）；未标主体的分录单列 `unattributed` 不摊；`source_ref = elim:` 的分录归抵销列、不计入任何主体；抵销额取双方**较小者**，差额作为 `unmatched` 单列并指明朝向（不抹平），且**扣除已落账抵销**——否则第二次合并会把同一笔再抵一次，资产越并越小而报表照样平。抵销可落成一笔待确认 proposal（业务日期=期间末日、按期间幂等）。口径 `entity_model` / `elimination_scope` 已转 `enforced`（实现 `single-tenant-multi-entity` 与 `intercompany-ar-ap`；`tenant-per-entity` 与含存货/权益两档如实 `NOT_WIRED`），外币主体按口径处理：`none`（默认）直接 `NOT_WIRED` 不按 1:1 混入；`closing-rate` 则**先折算再抵销**（资产/负债期末汇率、损益各期平均、权益发生期期末；缺率即拒并点名，混币分录拒指向先调汇）——顺序不可反，否则内部往来是拿两种币种比大小。折算差额（CTA）进合并权益单列且**不落分录**：它是对报表的折算调整，不是主体发生过的交易。`temporal`（时态法）如实未实现。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/consolidation.py",
+     "contains": "class ConsolidationBook"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/policy.py",
+     "contains": "entity_model"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0013_analytical_dimensions.sql",
+     "contains": "dimensions"
+    }
+   ],
+   "claims": [
+    "tenant.isolation",
+    "ledger.double-entry"
+   ],
+   "blocker": "引擎已交付（分主体取数、内部往来抵销、差额单列、平衡断言、抵销入账）；仍缺的只有**客户数据**：主体清单与持股比例（CSV：entity_id,name,currency,parent_id,ownership_pct）与内部往来对账依据。另两档能力等真实需求：`tenant-per-entity` 要跨租户只读通道，含存货未实现利润/权益的抵销要内部毛利与股权链。外币折算已交付 `closing-rate`（change: add-fx-translation），但 CTA 未按持股拆分归母/少数股东——那要完整股权链（属 `plus-equity` 档）。",
+   "intake": {
+    "kind": "customer-decision",
+    "note": "合并引擎已交付，剩下的是**数据**：先登记主体（`register_entity`，人工），再把分录打上 `entity` 维度；内部往来两侧不等时底稿会单列差额，照着差额去查账。",
+    "questions": [
+     {
+      "id": "entity_model",
+      "ask": "主体模型",
+      "why": "单租户多主体与一主体一租户在账套隔离、权限与对账口径上完全不同",
+      "options": [
+       {
+        "value": "single-tenant-multi-entity",
+        "zh": "单租户多主体",
+        "impact": "一个账套内用 entity 维度区分；合并取数直接，但需防串主体记账"
+       },
+       {
+        "value": "tenant-per-entity",
+        "zh": "一主体一租户",
+        "impact": "隔离最强；合并要跨租户取数，当前内核按租户隔离，需另开只读通道"
+       }
+      ]
+     },
+     {
+      "id": "elimination_scope",
+      "ask": "内部交易抵销范围",
+      "why": "抵销范围决定要做多少张抵销分录与对账工作",
+      "options": [
+       {
+        "value": "intercompany-ar-ap",
+        "zh": "仅内部往来",
+        "impact": "抵销应收应付与内部收入成本；最常见的最小集"
+       },
+       {
+        "value": "plus-inventory-profit",
+        "zh": "往来 + 存货未实现利润",
+        "impact": "多做存货加价抵销；需内部毛利数据"
+       },
+       {
+        "value": "plus-equity",
+        "zh": "往来 + 存货 + 权益",
+        "impact": "含长期股权投资与少数股东权益；接近完整合并"
+       }
+      ]
+     },
+     {
+      "id": "fx_translation",
+      "ask": "外币报表折算",
+      "why": "折算方法决定折算差额进哪里",
+      "options": [
+       {
+        "value": "closing-rate",
+        "zh": "期末汇率法（资产负债表按期末、利润表按平均）",
+        "impact": "差额进其他综合收益；需按期提供汇率"
+       },
+       {
+        "value": "temporal",
+        "zh": "时态法",
+        "impact": "货币性项目按期末、非货币性按历史；差额进当期损益"
+       },
+       {
+        "value": "none",
+        "zh": "不做折算（单一币种集团）",
+        "impact": "不产生折算差额；跨币种时会算错总额"
+       }
+      ]
+     }
+    ],
+    "inputs": [
+     {
+      "id": "entity_list",
+      "ask": "主体清单",
+      "format": "CSV：entity_id,name,currency,parent_id,ownership_pct（登记走 register_entity）",
+      "required": true
+     },
+     {
+      "id": "entity_tagging",
+      "ask": "分录打主体维度",
+      "format": "落账时 dimensions={entity: <entity_id>}；未标注的会在底稿单列 unattributed",
+      "required": true
+     }
+    ],
+    "derived": [
+     "report:consolidated-balance-sheet",
+     "rule:elimination/intercompany-ar-ap"
+    ]
+   }
+  },
+  {
+   "id": "approval-workflow",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-posting-fleet",
+    "note": "确认门与审批上线值守：规则审批、拟稿事件 decide"
+   },
+   "name_zh": "审批流",
+   "name_en": "Approval Workflow",
+   "state": "delivered",
+   "boundary": "已有一等原语：拟落账的 proposal 确认门、拟稿事件的 decide 门、计费规则与过账规则的审批上线。多级/会签/条件路由的通用审批引擎不在本板块。",
+   "evidence": [
+    {
+     "kind": "tool",
+     "ref": "confirm_proposal"
+    },
+    {
+     "kind": "tool",
+     "ref": "decide_event"
+    },
+    {
+     "kind": "tool",
+     "ref": "approve_posting_rule"
+    }
+   ],
+   "claims": [
+    "ledger.double-entry"
+   ]
+  },
+  {
+   "id": "master-data",
+   "owner": {
+    "kind": "fleet",
+    "ref": "erp-order-to-cash-fleet",
+    "note": "通用科目表与行业科目映射在模板资产（universal_accounts + templates/*/account-mapping）；团队只做跨系统主数据偏差定性"
+   },
+   "name_zh": "主数据",
+   "name_en": "Master Data",
+   "state": "template_configured",
+   "boundary": "通用科目表在 universal_accounts；行业科目映射在每个行业模板的 account-mapping；对象身份在 objects（sku/客户/供应商/仓库）。跨系统的物料主数据同步仍走连接器。",
+   "evidence": [
+    {
+     "kind": "file",
+     "ref": "fd-erp-vertical-templates/templates/supply-chain/account-mapping/pack.json"
+    },
+    {
+     "kind": "file",
+     "ref": "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0008_objects.sql",
+     "contains": "CREATE TABLE IF NOT EXISTS objects"
+    }
+   ],
+   "claims": [
+    "templates.four-piece"
+   ]
+  },
+  {
+   "id": "hr",
+   "owner": {
+    "kind": "none",
+    "reason": "HR 是独立产品域（个人数据/考勤/薪酬合规），与经营账内核无共用原语"
+   },
+   "name_zh": "人力资源",
+   "name_en": "HR",
+   "state": "not_doing",
+   "boundary": "不提供人事、考勤、薪酬。与 ERP 板块「经营账 + 对账」的定位无关，且薪酬涉及个人数据与合规另一套边界。",
+   "evidence": [],
+   "claims": [],
+   "reason": "HR 是独立产品域（个人数据、考勤、薪酬合规），与经营账内核无共用原语；纳入会稀释板块边界",
+   "decided_by": "user-decision 2026-11-11（核心条线评审：ERP 全覆盖口径定案）",
+   "review_by": "2027-06-30"
+  }
+ ],
+ "claim_source": "fd-erp-vertical-templates/claims/claims.json",
+ "claims_note": "每个模块可引用 claims 里的 id；not_doing 模块不得引用任何 status=delivered 的 claim（否则「不做」与「宣称已做」矛盾）。反向不强制：delivered 模块可以没有对外 claim（例如库存数量面尚未进入对外口径）。",
+ "board_level_claims": {
+  "market.connector-packs": "市场在架是发布状态（三个行业连接器包的版本与 packId），不是任何单一子模块的能力；它的真源是 publish-record.json，由发布闸核，不由矩阵核。",
+  "agri.traceability": "农业溯源是行业垂类能力（作业记录/批次/匿名展示），不是 ERP 会计子模块；不占二十一个会计模块的任何一格，故以板块级宣称登记并要求证据。",
+  "restaurant.heavy-domains": "餐饮五域是行业垂类能力（配方/采购匹配/排班/会员），不占 ERP 会计模块格；以板块级宣称登记并要求代码+测试证据。"
+ },
+ "board_level_note": "板块级宣称：不落到单一子模块，故不参与「必须被某个可用模块背书」的判定。豁免必须逐条给理由——没有理由的豁免就是漏洞。"
 }

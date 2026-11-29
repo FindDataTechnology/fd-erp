@@ -13,7 +13,7 @@ ERP 是**板块**，一十百千万 ladder 之外，与营销/客服台板块同
 |---|---|---|---|---|---|
 | 账本内核（行业无关） | `fd-erp-ledger-mcp` | `git@github.com:scs001/fd-erp-ledger-mcp.git` | MCP 工具面 | 4456 / 2895 行 | 行业无关；不存行业逻辑；agent 写路径只出 proposal，外部事实经导入车道直收 |
 | 行业模板工厂（差异全部上移至此） | `fd-erp-vertical-templates` | `git@github.com:scs001/fd-erp-vertical-templates.git` | 模板资产 + 连接器绑定 + 能力矩阵 | 10715 / 8536 行 | 零旁路账务、零直连库表、回写仅经内核白名单车道、对外部系统零写入（boundary.py 机械审计） |
-| 纵向 REST 服务面 | `fd-erp-vertical-api` | `git@github.com:scs001/fd-erp-vertical-api.git` | REST 153 路由（含 2 条探针、5 条如实 501 placeholder） | 3174 / 1797 行 | 单副本；闸序 租户→页面集→grant→身份域；不直连内核库 |
+| 纵向 REST 服务面 | `fd-erp-vertical-api` | `git@github.com:scs001/fd-erp-vertical-api.git` | REST 154 路由（含 2 条探针、5 条如实 501 placeholder） | 3174 / 1797 行 | 单副本；闸序 租户→页面集→grant→身份域；不直连内核库 |
 
 ## 2. 资产与规格
 
@@ -71,7 +71,7 @@ ERP 是**板块**，一十百千万 ladder 之外，与营销/客服台板块同
 | 仓 | 读取的 `ERP_` 变量数 |
 |---|---|
 | `fd-erp-ledger-mcp` | 5 |
-| `fd-erp-vertical-api` | 22 |
+| `fd-erp-vertical-api` | 26 |
 | `fd-erp-vertical-templates` | 9 |
 
 - 跨仓共享且已登记：**4** 个 —— `ERP_BASE_CURRENCY`、`ERP_CREDIT_RESERVATION_MAX_DAYS`、`ERP_LEDGER_DATABASE_URL`、`ERP_TENANT_ID`
@@ -122,7 +122,7 @@ ERP 是**板块**，一十百千万 ladder 之外，与营销/客服台板块同
 
 ## 7. 能力与缺口（派生，勿手写）
 
-- 可宣称能力：**19** 条（每条带仓内可解析证据）
+- 可宣称能力：**20** 条（每条带仓内可解析证据）
 - 不可宣称：**7** 条（对外材料出现肯定句式即被 `claim_gate.py` 判红）
 - 连接器缺口：**7** 条（每项带机器判据）
 

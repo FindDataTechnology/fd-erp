@@ -2,8 +2,8 @@
  "schema": "erp-artifact-lock/v1",
  "note": "生成物指纹。gen_erp_docs.py 写入，check_all.py 校验；手改生成物会在这里露馅。",
  "artifacts": {
-  "README.md": "417573ba64eb4c96e2c78d4dc10ffa99b695cc51f3f7356a10bb77457bba0211",
-  "site/en/index.html": "5bb06f88fd2881df4cc28df64b385759b78b8ffe44b332bced788997f981c66c",
-  "site/index.html": "10f67318a79b79c111e84b54c94428c9e2ae59cf6735d5920a91d126748f9b6e"
+  "README.md": "0216d591c41797a9f8071faa8fa462e69a58edbbb350243a904dd56c67266e52",
+  "site/en/index.html": "4698bdce61ea5edea8925905c2e040a37ba9d56aa2f467ab57933d2fa5fd24e7",
+  "site/index.html": "2a432fe716cfda19efa13dbdc6a69168a374843b166ce8e4e75d7122cdcbcc91"
  }
 }
