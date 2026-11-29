@@ -100,3 +100,14 @@ def test_check_index_green(tmp_path, monkeypatch):
     monkeypatch.setattr(ps, "_get", lambda url: (200, "text/html") if url.endswith("/")
                         else (200, "application/json"))
     assert ps.check_index("https://example.test") == 0
+
+
+def test_stores_page_lists_available_and_empty():
+    page = ps.render_stores_page([
+        {"tenant": "a", "title": "A 店", "url": "/shop/a/", "categories": ["饮品"]},
+        {"tenant": "b<script>", "title": "<b>", "url": "/shop/b/", "categories": []},
+    ], "2026-11-30T00:00:00+00:00")
+    assert 'href="/shop/a/"' in page and "A 店" in page
+    assert "<script>" not in page and "&lt;b&gt;" in page      # 转义
+    empty = ps.render_stores_page([], "t")
+    assert "当前没有可用的店" in empty

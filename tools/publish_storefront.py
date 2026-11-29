@@ -115,6 +115,57 @@ def write_index(rows: list[dict]) -> Path:
     return target
 
 
+def render_stores_page(rows: list[dict], generated_at: str) -> str:
+    """公开的店目录页（人类可读）：只列本次可用的店，指向各自地址。
+
+    不重复商品数据、不做搜索——它只是索引的 HTML 视图；店内的浏览仍回各店页面。
+    """
+    import html as _html
+
+    esc = lambda v: _html.escape(str(v or ""))  # noqa: E731
+    items = []
+    for shop in rows:
+        cats = "、".join(shop.get("categories") or [])
+        items.append(
+            f'<li><a href="{esc(shop["url"])}">{esc(shop.get("title") or shop["tenant"])}</a>'
+            + (f'<span class="cats">{esc(cats)}</span>' if cats else "")
+            + f'<span class="id">{esc(shop["tenant"])}</span></li>')
+    if not items:
+        items.append('<li class="empty">当前没有可用的店（索引为空或全部未发布）。</li>')
+    return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全部商店</title>
+<meta name="description" content="在册且当前可用的商店列表">
+<style>
+:root{{--paper:#f4efe3;--ink:#1f1a16;--ink2:#5a524a;--rule:#cbbfae;--accent:#8e2b24;
+--serif:"Source Han Serif SC","Noto Serif SC",Songti SC,STSong,SimSun,Georgia,serif;
+--sans:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}}
+body{{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 var(--sans)}}
+.wrap{{max-width:760px;margin:0 auto;padding:32px 20px 64px}}
+h1{{font:600 28px/1.25 var(--serif);margin:0 0 6px}}
+.sub{{color:var(--ink2);font-size:14px;margin-bottom:20px}}
+ul{{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}}
+li{{display:flex;gap:12px;align-items:baseline;padding:12px 4px;
+border-bottom:1px solid var(--rule);flex-wrap:wrap}}
+a{{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}}
+a:hover{{color:var(--accent);border-color:var(--accent)}}
+.cats{{color:var(--ink2);font-size:13px}}
+.id{{margin-left:auto;color:var(--ink2);font-size:12px;
+font-family:ui-monospace,SFMono-Regular,Menlo,monospace}}
+.empty{{color:var(--ink2)}}
+.note{{margin-top:24px;color:var(--ink2);font-size:12.5px;
+border-top:1px solid var(--rule);padding-top:12px}}
+:focus-visible{{outline:2px solid var(--accent);outline-offset:3px}}
+</style></head><body><div class="wrap">
+<h1>全部商店</h1>
+<div class="sub">生成于 {esc(generated_at)}；只列当前可用的店。</div>
+<ul>{''.join(items)}</ul>
+<p class="note">本页是店索引的静态视图，不含商品与价格；点进各店查看。店内的下单、付款与
+查单各自独立，钱进各店自有账户。</p>
+</div></body></html>
+"""
+
+
 def publish_index() -> int:
     return _run(["rsync", "-az", str(SITE_ROOT) + "/", PUBLISH_TARGET])
 
@@ -190,6 +241,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             failed.append(f"{name}: {reason}")
     index = write_index(rows)
+    page_dir = SITE_ROOT / "all"
+    page_dir.mkdir(parents=True, exist_ok=True)
+    (page_dir / "index.html").write_text(
+        render_stores_page(rows, datetime.now(timezone.utc).isoformat(timespec="seconds")),
+        encoding="utf-8")
     print(f"店索引：{index}（{len(rows)} 家可用）")
     for item in failed:
         print(f"x {item}")

@@ -53,7 +53,6 @@ def probe(base: str, tenant: str, merchant_token: str,
     if not ok1:
         return {"ok": False, "steps": steps}
 
-    cat_base = (catalog_base or (base + "/shop-api")).rstrip("/")
     status, catalog = _req("GET", f"{cat_base}/shop/{tenant}/products?limit=2")
     items = [p.get("productId") for p in (catalog.get("data") or [])
              if p.get("productId")][:2]
@@ -61,8 +60,13 @@ def probe(base: str, tenant: str, merchant_token: str,
         steps.append({"step": "1b-catalog", "ok": False,
                       "reason": "该店没有可售商品，无法建会话"})
         return {"ok": False, "steps": steps}
-    # 发现文档是域级、默认店；按租户跑时用租户自己的基址（测试环境同一主机多店）。
-    disc_base = (disc.get("api_base_url") or "").rstrip("/")
+    # 域级发现只代表默认店；优先用单店发现（同一主机多店时的正确基址）。
+    cat_base = (catalog_base or (base + "/shop-api")).rstrip("/")
+    status, store_disc = _req("GET", f"{cat_base}/shop/{tenant}/acp")
+    if status != 200:
+        store_disc = {}
+    disc_base = (store_disc.get("data", {}).get("api_base_url")
+                 or disc.get("api_base_url") or "").rstrip("/")
     sessions = (disc_base if f"/shop/{tenant}/" in disc_base
                 else f"{base}/shop-api/shop/{tenant}/acp")
     status, made = _req("POST", f"{sessions}/checkout_sessions",

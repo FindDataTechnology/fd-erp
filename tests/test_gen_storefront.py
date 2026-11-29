@@ -238,3 +238,9 @@ def test_cart_total_and_preview_listener_present():
 def test_recent_orders_show_status():
     page = gs.render(_snap([_p()], api_base="https://api.example.com"))
     assert "recentStatusCache" in page and "fillRecentStatus" in page
+
+
+def test_footer_links_stores_and_acp():
+    page = gs.render(_snap([_p()], api_base="https://api.example.com"))
+    assert 'href="/shop/all/"' in page
+    assert 'rel="alternate" type="application/json" href="/.well-known/acp.json"' in page

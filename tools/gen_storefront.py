@@ -764,6 +764,7 @@ def render(snapshot: dict) -> str:
         f'<meta name="description" content="{_esc(desc)}">',
         f'<meta property="og:title" content="{_esc(title)}">',
         f'<meta property="og:description" content="{_esc(desc)}">',
+        '<link rel="alternate" type="application/json" href="/.well-known/acp.json">',
         f'<title>{_esc(title)}</title><style>{_css(theme)}</style></head>',
         f'<body class="preset-{_esc(theme["preset"])}" data-api="{_esc(api_base)}"'
         f' data-tenant="{_esc(tenant)}"><a class="skip" href="{skip_to}">跳到主内容</a>'
@@ -778,6 +779,7 @@ def render(snapshot: dict) -> str:
         '本页是静态快照：商品与价格由店面 API 的公开读面导出，'
         '页面只展示「当前可售」的商品。下单经同一 API 提交（预付单，钱进商家自有账户，'
         '平台不经手资金）。无可售商品时如实标注，不摆样例，不写占位价。'
+        ' · <a href="/shop/all/">全部商店</a>'
         '</div>',
         degraded_line,
         '</div></body></html>',
