@@ -186,6 +186,27 @@ kubectl -n fd-prod exec <api-pod> -- env \
 「目录读面：N 家；本次索引缺 无」。手动验证：
 `kubectl -n fd-prod create job --from=cronjob/frontdoor-shop-directory-sync <name>`。
 
+## 2.4 ACP 交易面（change acp-checkout-surface）
+
+外部 AI 买家按 Agentic Commerce Protocol 交易；只实现并声明 checkout 子集，资金仍进商家账户。
+
+```bash
+# 发现文档
+curl -s https://erp.finddatatech.cloud/.well-known/acp.json | python3 -m json.tool
+# 建会话（= 预付单；金额服务端取价）
+curl -s -X POST https://erp.finddatatech.cloud/shop/acme/acp/checkout_sessions \
+  -H 'Content-Type: application/json' \
+  -d '{"line_items":[{"item_id":"SKU-DEMO-001","quantity":1}],
+       "buyer":{"name":"验收","phone":"13800000000"}}'
+# complete 只回付款指引，不到账；到账仍走商家令牌登记
+# 全链演练（建 → complete → 商家登记 → completed → 跨店 404）
+python3 fd-erp/tools/acp_agent_probe.py --base https://erp.finddatatech.cloud \
+  --tenant acme --merchant-token "$ERP_MERCHANT_TOKEN"
+```
+
+MCP：`POST /shop/{tenant}/acp/mcp` 支持 `initialize`/`tools/list`/`tools/call`
+（三个工具：create/get/complete_checkout_session）。未实现的 carts/feed/update/cancel 不声明。
+
 ## 3. 店面静态产物
 
 产物**只展示公开读面**，不含订单、买家、到账（那些不是公开数据）。
