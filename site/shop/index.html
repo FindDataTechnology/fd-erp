@@ -333,6 +333,22 @@ body.preset-market .cat{text-transform:uppercase;}
     return r && REF_RE.test(String(r.order_ref || ""));
   }).slice(0, RECENT_MAX);
   var recentSection = $("recent-section"), recentList = $("recent-list");
+  var recentStatusCache = {};
+  function fillRecentStatus(ref, el) {
+    if (recentStatusCache[ref]) { el.textContent = recentStatusCache[ref]; return; }
+    el.textContent = "查询中…";
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders/" + encodeURIComponent(ref))
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (!body || !body.ok) { el.textContent = "未找到"; return; }
+        var d = body.data;
+        var text = (d.payment_state === "received" ? "已到账" : "待付款") +
+          (d.status === "confirmed" ? " · 已确认" : " · 待确认") +
+          " · " + d.amount_total + " " + d.currency;
+        recentStatusCache[ref] = text;
+        el.textContent = text;
+      }).catch(function () { el.textContent = "查询失败"; });
+  }
   function renderRecent() {
     if (!recentList || !recentSection) return;
     recentList.textContent = "";
@@ -342,7 +358,11 @@ body.preset-market .cat{text-transform:uppercase;}
       btn.type = "button"; btn.className = "linklike";
       btn.textContent = r.order_ref;
       btn.addEventListener("click", function () { queryOrder(r.order_ref); });
-      li.appendChild(btn);
+      var st = document.createElement("span");
+      st.className = "hint";
+      st.style.marginLeft = "10px";
+      fillRecentStatus(r.order_ref, st);
+      li.appendChild(btn); li.appendChild(st);
       recentList.appendChild(li);
     });
     recentSection.hidden = recent.length === 0;

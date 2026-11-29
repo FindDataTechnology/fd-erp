@@ -233,3 +233,8 @@ def test_cart_total_and_preview_listener_present():
     page = gs.render(_snap([_p()], api_base="https://api.example.com"))
     assert 'id="cart-total"' in page and "合计约" in page
     assert "shop-theme-preview" in page and "ev.origin !== location.origin" in page
+
+
+def test_recent_orders_show_status():
+    page = gs.render(_snap([_p()], api_base="https://api.example.com"))
+    assert "recentStatusCache" in page and "fillRecentStatus" in page

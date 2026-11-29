@@ -74,7 +74,14 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
         <option value="received">已到账</option>
         <option value="unshipped">未移交履约</option>
         <option value="shipped">已移交履约</option></select></div>
+      <div><label>日期从</label><input id="orders-from" type="date"></div>
+      <div><label>日期到</label><input id="orders-to" type="date"></div>
+    </div>
+    <div class="row3">
       <div><label>数量</label><span class="hint" id="orders-count"></span></div>
+      <div><label>&nbsp;</label><span><button type="button" class="ghost" id="orders-prev">上一页</button>
+        <button type="button" class="ghost" id="orders-next">下一页</button></span></div>
+      <div><label>&nbsp;</label><span class="hint" id="orders-page"></span></div>
     </div>
     <table><thead><tr><th scope="col">订单号</th><th scope="col">日期</th>
       <th scope="col">金额</th><th scope="col">到账</th><th scope="col">履约</th></tr></thead>
@@ -175,9 +182,12 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     err(expired ? "令牌无效或已过期，请重新粘贴。" : "");
   }
 
-  var allOrders = [];
+  var allOrders = [], page = 0, PAGE_SIZE = 20;
   function orderMatches(r, q, filter) {
     if (q && r.order_ref.toLowerCase().indexOf(q) === -1) return false;
+    var from = $("orders-from").value, to = $("orders-to").value;
+    if (from && (r.ordered_at || "") < from) return false;
+    if (to && (r.ordered_at || "") > to) return false;
     if (filter === "awaiting") return r.payment_state !== "received";
     if (filter === "received") return r.payment_state === "received";
     if (filter === "unshipped") return r.fulfillment_state !== "handed_off";
@@ -188,10 +198,13 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     var tbody = $("orders-body");
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
+    var matched = allOrders.filter(function (r) { return orderMatches(r, q, filter); });
+    var pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
+    if (page >= pages) page = pages - 1;
+    if (page < 0) page = 0;
     tbody.textContent = "";
     var shown = 0;
-    allOrders.forEach(function (r) {
-      if (!orderMatches(r, q, filter)) return;
+    matched.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).forEach(function (r) {
       shown += 1;
       var tr = document.createElement("tr");
       [r.order_ref, r.ordered_at || "", r.amount_total + " " + r.currency,
@@ -205,7 +218,8 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       tr.addEventListener("click", function () { openOrder(r.order_ref, tr); });
       tbody.appendChild(tr);
     });
-    $("orders-count").textContent = shown + " / " + allOrders.length;
+    $("orders-count").textContent = shown + " / " + matched.length + "（共 " + allOrders.length + "）";
+    $("orders-page").textContent = "第 " + (page + 1) + " / " + pages + " 页";
     if (!allOrders.length) msg("暂无订单。");
   }
   function loadCatalog() {
@@ -218,12 +232,17 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
   }
   function loadOrders() {
     err("");
-    api("/merchant/orders?limit=100").then(function (pair) {
-      var body = pair[1];
-      if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
-      allOrders = body.data;
-      renderOrders();
-    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+    allOrders = [];
+    function fetchPage(offset) {
+      api("/merchant/orders?limit=500&offset=" + offset).then(function (pair) {
+        var body = pair[1];
+        if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
+        allOrders = allOrders.concat(body.data || []);
+        if (body.truncated && allOrders.length < 2000) { fetchPage(offset + 500); return; }
+        page = 0; renderOrders();
+      }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+    }
+    fetchPage(0);
   }
 
   function openOrder(ref, tr) {
@@ -357,8 +376,12 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
   }
 
   $("login-btn").addEventListener("click", login);
-  $("orders-q").addEventListener("input", renderOrders);
-  $("orders-filter").addEventListener("change", renderOrders);
+  $("orders-q").addEventListener("input", function () { page = 0; renderOrders(); });
+  $("orders-filter").addEventListener("change", function () { page = 0; renderOrders(); });
+  $("orders-from").addEventListener("change", function () { page = 0; renderOrders(); });
+  $("orders-to").addEventListener("change", function () { page = 0; renderOrders(); });
+  $("orders-prev").addEventListener("click", function () { if (page > 0) { page -= 1; renderOrders(); } });
+  $("orders-next").addEventListener("click", function () { page += 1; renderOrders(); });
   $("theme-preview").addEventListener("load", applyPreview);
   $("logout-btn").addEventListener("click", function () { logout(false); });
   $("theme-save").addEventListener("click", saveTheme);
