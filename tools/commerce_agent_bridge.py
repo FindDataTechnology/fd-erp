@@ -246,3 +246,147 @@ class FindDataStorefront(StorefrontBackend):
             url=f"{self._storefront}/shop/{self._tenant}/",
             label="到店面完成预付下单",
             seller=self._tenant)]
+
+
+# =====================================================================
+# MerchantBackend：只映射我们真实拥有的系统（订单/商品/付款指引），
+# 目录编辑/库存/定价/促销没有暂存车道 —— 一律 ChangeNotApplicable，
+# 不假装能改、更不写任何东西。
+# =====================================================================
+from merchant_agent.backend import MerchantBackend  # noqa: E402
+from merchant_agent.changes import ChangeNotApplicable  # noqa: E402
+from merchant_agent.types import (  # noqa: E402
+    BusinessSnapshot,
+    Listing,
+    ListingDetails,
+    ListingFilters,
+    MerchantSessionContext,
+    MetricPoint,
+    MetricSeries,
+)
+
+
+class FindDataMerchant(MerchantBackend):
+    """商家面适配器：读订单/商品/付款指引；所有写操作如实拒绝。"""
+
+    def __init__(self, api_base: str, tenant: str, merchant_token: str):
+        self._api = api_base.rstrip("/")
+        self._tenant = tenant
+        self._token = merchant_token
+
+    def _req(self, method: str, path: str, body: dict | None = None) -> dict:
+        data = json.dumps(body).encode() if body is not None else None
+        headers = {"X-ERP-Tenant": self._tenant,
+                   "X-ERP-Merchant-Token": self._token}
+        if data:
+            headers["content-type"] = "application/json"
+        req = urllib.request.Request(
+            f"{self._api}/shop/{self._tenant}{path}", data=data,
+            headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            raise StoreUnavailable(f"{method} {path} → {exc.code}") from exc
+
+    def _orders(self) -> list[dict[str, Any]]:
+        out, offset = [], 0
+        while True:
+            body = self._req("GET", f"/merchant/orders?limit=500&offset={offset}")
+            out.extend(body.get("data") or [])
+            if not body.get("truncated") or len(out) >= 2000:
+                return out
+            offset += 500
+
+    async def get_business_snapshot(self, session: MerchantSessionContext,
+                                    period: str | None = None) -> BusinessSnapshot:
+        orders = self._orders()
+        sales = sum(float(o.get("amount_total") or 0) for o in orders)
+        count = len(orders)
+        return BusinessSnapshot(
+            period=period or "all", sales=sales, orders=count,
+            average_order_value=(sales / count) if count else None,
+            currency=(orders[0].get("currency") if orders else "CNY"),
+            note="无流量/转化数据源；仅订单事实")
+
+    async def query_metrics(self, session: MerchantSessionContext, metric: str,
+                            period: str | None = None, granularity: str = "day",
+                            segment: str | None = None) -> MetricSeries:
+        orders = self._orders()
+        by_day: dict[str, float] = {}
+        for o in orders:
+            day = str(o.get("ordered_at") or "")
+            val = float(o.get("amount_total") or 0) if metric == "sales" else 1.0
+            by_day[day] = by_day.get(day, 0.0) + val
+        points = [MetricPoint(date=d, value=v) for d, v in sorted(by_day.items()) if d]
+        return MetricSeries(metric=metric, granularity=granularity,
+                            period=period, segment=segment, points=points,
+                            note=None if points else "该指标没有可用数据")
+
+    async def get_campaign_performance(self, session: MerchantSessionContext,
+                                       campaign_id: str | None = None) -> list:
+        return []
+
+    async def search_listings(self, session: MerchantSessionContext, query: str,
+                              filters: ListingFilters | None = None,
+                              limit: int = 8) -> list[Listing]:
+        body = _req("GET", f"{self._api}/shop/{self._tenant}/products?limit=500")
+        needle = (query or "").lower()
+        out = []
+        for p in body.get("data") or []:
+            hay = f"{p.get('title','')} {p.get('category','')}".lower()
+            if needle and needle not in hay:
+                continue
+            out.append(Listing(listing_id=str(p["productId"]),
+                               title=str(p.get("title")),
+                               price=float(p.get("unit_price") or 0),
+                               currency=str(p.get("currency") or "CNY"),
+                               category=p.get("category"),
+                               short_description=p.get("category")))
+        return out[:limit]
+
+    async def get_listing(self, session: MerchantSessionContext,
+                          listing_id: str) -> ListingDetails | None:
+        for p in await self.search_listings(session, "", None, 500):
+            if p.listing_id == listing_id:
+                return ListingDetails(**p.model_dump())
+        return None
+
+    async def get_inventory_alerts(self, session: MerchantSessionContext) -> list:
+        return []
+
+    async def get_order_issues(self, session: MerchantSessionContext) -> list:
+        return []
+
+    async def get_pricing_context(self, session: MerchantSessionContext,
+                                  listing_id: str):
+        return None
+
+    # ---- 写操作：没有暂存/应用车道，如实拒绝 ----
+    def _no_write(self, *_a, **_k):
+        raise ChangeNotApplicable(
+            "本店没有目录/价格/库存/促销的暂存与审核车道；这些动作只能在商家控制台或部署流程里做")
+
+    async def stage_listing_update(self, *a, **k):
+        self._no_write()
+
+    async def stage_price_update(self, *a, **k):
+        self._no_write()
+
+    async def stage_inventory_action(self, *a, **k):
+        self._no_write()
+
+    async def stage_promotion(self, *a, **k):
+        self._no_write()
+
+    async def stage_campaign(self, *a, **k):
+        self._no_write()
+
+    async def get_pending_changes(self, session: MerchantSessionContext) -> list:
+        return []
+
+    async def apply_change(self, *a, **k):
+        self._no_write()
+
+    async def discard_change(self, *a, **k):
+        self._no_write()
