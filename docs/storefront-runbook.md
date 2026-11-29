@@ -152,6 +152,18 @@ python3 fd-erp/tools/publish_storefront.py --check-index
   其余店照常。索引只收「页面已生成且商品读面可达」的店。
 - 第二家店要能下单，仍需它自己的 API 进程（一进程一租户）与开张流程。
 
+## 2.2 商家控制台（change merchant-storefront-console）
+
+地址：`https://<host>/shop/<tenant>/merchant/`（随发布脚本生成；Caddy 对该路径
+加 `Cache-Control: no-store` 与 `X-Frame-Options: DENY`）。
+
+- 登录：粘贴 `ERP_MERCHANT_TOKEN`，只存本标签页 sessionStorage；关闭标签页即失效。
+- 订单：列表 → 明细 → 登记到账（凭据必填）→ 确认发货。
+- 装修：读当前主题与来源（文件/部署/默认）→ 改预设与令牌 → 保存。
+  保存写入 `<ERP_API_DATA_DIR>/storefront-theme.json`，**优先于部署 env**；
+  店面页面已运行时跟随，刷新即生效，无需重启、无需重新生成页面。
+- 回滚装修：删除该文件（或 PUT 合法默认主题），即回到部署 env 的主题。
+
 ## 3. 店面静态产物
 
 产物**只展示公开读面**，不含订单、买家、到账（那些不是公开数据）。
