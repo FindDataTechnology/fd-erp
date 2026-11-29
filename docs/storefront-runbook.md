@@ -199,6 +199,8 @@ curl -s -X POST https://erp.finddatatech.cloud/shop/acme/acp/checkout_sessions \
   -d '{"line_items":[{"item_id":"SKU-DEMO-001","quantity":1}],
        "buyer":{"name":"验收","phone":"13800000000"}}'
 # complete 只回付款指引，不到账；到账仍走商家令牌登记
+# 单店发现（多店同主机时用它拿正确基址）
+curl -s https://erp.finddatatech.cloud/shop-api/shop/acme/acp | python3 -m json.tool
 # 全链演练（建 → complete → 商家登记 → completed → 跨店 404）
 python3 fd-erp/tools/acp_agent_probe.py --base https://erp.finddatatech.cloud \
   --tenant acme --merchant-token "$ERP_MERCHANT_TOKEN"
@@ -206,6 +208,12 @@ python3 fd-erp/tools/acp_agent_probe.py --base https://erp.finddatatech.cloud \
 
 MCP：`POST /shop/{tenant}/acp/mcp` 支持 `initialize`/`tools/list`/`tools/call`
 （三个工具：create/get/complete_checkout_session）。未实现的 carts/feed/update/cancel 不声明。
+
+## 2.5 公开店目录页
+
+`publish_storefront.py` 在发布时同时生成 `/shop/all/`（人类可读的店列表，只列可用店，
+数据来自 `shops.json`，不含商品价格）。店面页脚有「全部商店」入口；
+`shops.json` 仍是机读索引。
 
 ## 3. 店面静态产物
 
