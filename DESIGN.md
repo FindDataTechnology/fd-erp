@@ -66,6 +66,26 @@ Restrained：中性纸墨 + 语义双色。
 
 WCAG 2.1 AA：正文字号 ≥12.5px，对比度全部 ≥4.5:1（大字 ≥3:1），表格使用 `th scope`，示意图与矩阵条带 `aria-label` 文本等价，红章 `aria-hidden`，跳过导航链接，全键盘可达，`prefers-reduced-motion` 尊重。
 
+## 店面世界（分叉，change merchant-storefront-theming）
+
+`site/shop/index.html` **不沿用**上面的账簿纸世界：店面是商家自己的店，不是我们的文档页。
+它有自己的 surface brief（`.impeccable/surfaces/shop-index-html.md`），mode = Operate。
+共同点只保留语义色口径（红=不可用/失败；主色=可用/动作）与克制语气。
+
+装修由租户声明（`theme = preset + 白名单令牌`）经 `GET /shop/{t}/storefront-profile` 注入；
+生成器只消费已解析结果。三套完成品预设：
+
+| preset | 世界 | 纸 / 墨 / 主色 | 字体声音 | 密度 |
+|---|---|---|---|---|
+| `wholesale`（默认） | 批发档口·货单与印章 | `#f4efe3` / `#1f1a16` / `#8e2b24` | 宋体 | comfortable |
+| `corner-shop` | 街边小店·手写价签 | `#fdf6ec` / `#2b2118` / `#b4442c` | 黑体 | compact |
+| `market` | 市集摊位·木牌价目 | `#f3ecd8` / `#22301f` / `#2f4a36` | 宋体 | comfortable |
+
+- 硬下限：正文墨/纸、主色上的文字均 ≥ 4.5:1；不达标的覆盖被丢弃并回落预设默认。
+- 令牌只开五个维度（纸/墨/主色/字体声音/密度）；字体声音是系统栈三选，不引外部字体。
+- 无商品图时三套预设都必须成立：货单行 / 药丸价签 / 色带大数字。
+- 布局骨架不变：店头 → 货 → 下单 → 付款 → 查单 → 脚注；装修只换世界，不换结构。
+
 ## Constraints
 
 页面是生成物：`tools/gen_erp_docs.py` 输出 `site/index.html` 与 `README.md` 并写指纹；任何视觉改动必须改生成器，手改产物会被 `shared/artifact-lock.json` 拦下。文案受 `fd-erp-vertical-templates/scripts/claim_gate.py` 逐句扫描，本文件不授权改动任何事实文案。

@@ -110,7 +110,7 @@ overflow:hidden;}}
 background:color-mix(in srgb,var(--rule) 60%,var(--paper));}}
 .card .body{{padding:var(--pad);}}
 .card h2{{font-size:16px;font-weight:600;margin:0 0 4px;}}
-.card .cat{{color:var(--ink3);font-size:12px;letter-spacing:.08em;}}
+.card .cat{{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}}
 .price{{margin-top:10px;font-family:var(--mono);font-size:18px;color:var(--accent);
 font-variant-numeric:tabular-nums lining-nums;}}
 .price small{{font-size:12px;color:var(--ink3);margin-left:6px;}}
@@ -119,16 +119,16 @@ border:1px solid var(--accent);border-radius:2px;background:var(--accent);
 color:var(--paper);font:inherit;font-size:14px;cursor:pointer;}}
 .card button:hover{{filter:brightness(1.08)}}
 .card button:disabled{{opacity:.5;cursor:default;}}
-form.order{{border:1px solid var(--rule);border-radius:3px;
+.order{{border:1px solid var(--rule);border-radius:3px;
 background:color-mix(in srgb,var(--paper) 55%,#fff);padding:20px;margin-top:28px;}}
-form.order h2{{font-size:18px;margin:0 0 4px;}}
-form.order .hint{{color:var(--ink3);font-size:13px;margin-bottom:14px;}}
-form.order label{{display:block;margin:10px 0 4px;font-size:13px;color:var(--ink2);}}
-form.order input{{width:100%;padding:8px 10px;border:1px solid var(--rule);
+.order h2{{font-size:18px;margin:0 0 4px;}}
+.order .hint{{color:var(--ink3);font-size:13px;margin-bottom:14px;}}
+.order label{{display:block;margin:10px 0 4px;font-size:13px;color:var(--ink2);}}
+.order input{{width:100%;padding:8px 10px;border:1px solid var(--rule);
 border-radius:2px;font:inherit;font-size:var(--fs);background:var(--paper);
 color:var(--ink);}}
-form.order .row{{display:grid;grid-template-columns:1fr 1fr;gap:12px;}}
-form.order button{{margin-top:16px;padding:10px 18px;border:1px solid var(--accent);
+.order .row{{display:grid;grid-template-columns:1fr 1fr;gap:12px;}}
+.order button{{margin-top:16px;padding:10px 18px;border:1px solid var(--accent);
 border-radius:2px;background:var(--accent);color:var(--paper);font:inherit;
 cursor:pointer;}}
 #order-result,#status-result{{margin-top:16px;font-size:14px;white-space:pre-wrap;}}
@@ -139,7 +139,7 @@ text-align:center;color:var(--ink3);}}
 .empty strong{{display:block;color:var(--ink);font-size:18px;margin-bottom:8px;}}
 .note{{margin-top:28px;font-size:12.5px;color:var(--ink3);
 border-top:1px solid var(--rule);padding-top:14px;}}
-@media (max-width:520px){{form.order .row{{grid-template-columns:1fr}}}}
+@media (max-width:520px){{.order .row{{grid-template-columns:1fr}}}}
 @media (prefers-reduced-motion:reduce){{*{{transition:none!important;
 animation:none!important}}}}
 /* ---- 预设世界：同一骨架，不同店脸 ---- */
