@@ -33,7 +33,7 @@ ERP 板块是「集群 + 供给包」的组合式交付：一个行业无关的�
 
 - 现有板块：形态四层、能力面（可宣称）、明确不宣称、MCP 工具面、REST 接口面、行业模板、功能覆盖矩阵、连接器缺口、边界。
 - 所有数字必须由 `collect()` 现算，不允许硬编码（见「已知缺陷」）。
-- 已知缺陷：形态图里「65 路由」是写死的字符串，实际路由数已变为 63。
+- 已修正：形态图曾写死路由总数，生成器现从 `fd-erp-vertical-templates/coverage/evidence.json` 的 `counts` 现读路由数与占位数量；手写计数由 `tools/check_hardcoded_counts.py` 扫描拦截。
 - 无后端、无表单、无追踪；单文件静态页，内联 CSS，不引外部字体与脚本。
 
 ## Brand Commitments
@@ -48,7 +48,7 @@ ERP 板块是「集群 + 供给包」的组合式交付：一个行业无关的�
 - `fd-erp-vertical-templates/claims/claims.json`（12 条可宣称 / 7 条不宣称 + 扫描规则）
 - `fd-erp-vertical-templates/gaps.json`（4 条缺口，3 条 open）
 - `fd-erp/shared/artifact-lock.json`（生成物指纹）
-- 实时数据：21 个 MCP 工具、63 条业务路由（含 2 条健康探针、20 条未实施）、3 个行业模板、35 个功能点、3 个已上架连接器 pack。
+- 实时数据：路由数、占位（501）数、MCP 工具数、行业模板数、功能点覆盖与已上架 pack，全部由生成器在构建时从对应出处现读（`coverage/evidence.json`、`tool-surface.json`、`templates/*/manifest.json`、`publish-record.json`），本文件不保留快照。
 
 不存在的材料，后续工作不得编造：客户 logo、案例、报价、SLA、上线时间、性能基准。
 

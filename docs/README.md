@@ -84,7 +84,7 @@
 - `invoice.tax-return` 税务申报——税务申报动作由客户在电子税局完成（外部事实）；平台只做申报数的带出处登记与账表对照（cn-filing 车道），不代报
 - `funds.execution` 资金执行（资金池 / 代收代付 / 分账执行 / 资金归集）——二清红线：平台只产出对账结果与核对指令，资金归集与分账走客户自选的持牌通道
 - `erp.monolith-ui` 单体 ERP 应用 / 表单式 UI——ERP 以「集群 + 供给包」组合交付，不是单体 ERP 应用或表单式 UI
-- `live.official-web-deploy` 官网已 deploy——官网 ERP 落地页为可发布工件 + 本地校验证据；site deploy 需真实凭据，属独立发布步骤
+- `live.official-web-deploy` 官网已 deploy——官网路径 /erp-docs/ 实测 404，未挂载；独立域名 erp.finddatatech.cloud 已 live，但本 claim 只约束官网路径，不以任一面冒充另一面
 - `live.gateway-rollout` 网关已上线——gateway rollout 需真实凭据与集群变更，属独立发布步骤
 - `live.registry-write` registry 快照已写入——registry 写入属独立发布步骤，需真实凭据
 - `numbers.unquoted` 任何价格 / 客户数 / 用量 / 上线日期数字——本文与官网 ERP 文案不引用任何数字；如必须引用，须先有仓内可逐字核验的出处（口径表行 ID）
@@ -110,9 +110,11 @@
 - `crossborder/connector-pack`：已上架 市场 v10（packId `cv0kj9mRHGrz6nNMA7glVg`，2026-11-24）
 - `restaurant-chain/connector-pack`：已上架 市场 v10（packId `3RZRBdc66rKdLV5I8tuKIg`，2026-11-24）
 - `supply-chain/connector-pack`：已上架 市场 v11（packId `y8gnMHFMze-Mylsd6JXpkA`，2026-11-24）
-- `official-web.deploy`：未上线（挂账）——本地内容完整性 gate 通过（0 hits）；site deploy 需真实凭据，未执行
-- `gateway.rollout`：未上线（挂账）——无集群变更记录
-- `registry.snapshot`：未上线（挂账）——未写入 registry
+- `erp-site.domain`：已 live——GET https://erp.finddatatech.cloud/ → 200, first 65536 bytes（测量：2026-11-29T13:55:31Z）
+- `gateway.rollout`：未测——未测量（测量：无测量时刻）
+- `market.connector-packs`：已 live——packs 段逐包记录与市场版本核对（测量：2026-11-24T00:00:00Z）
+- `official-web.erp-docs-path`：未上线——GET https://www.finddatatech.cloud/erp-docs/ → 403（测量：2026-11-29T13:55:31Z）
+- `registry.snapshot`：未测——未测量（测量：无测量时刻）
 - 缺口 `unionpay-no-provider`：银联收款渠道（结算流水只读）（责任仓 open-connector-mt）——对外标注不可用
 - 缺口 `wms-no-provider`：客户 WMS（库存快照只读，角色绑定 wms）（责任仓 open-connector-mt）——对外标注不可用
 - 缺口 `chatwoot-facts-not-wired`：客服会话事实回流（Chatwoot 会话关闭 → 事件层 marketing.desk.conversation_closed）（责任仓 paas）——对外标注不可用
