@@ -222,7 +222,7 @@ a{border:0}
 <tr><td>stable_id 幂等去重（同源重推只落一次）</td><td><code>ledger.idempotent</code></td><td><span class=tag>code</span><span class="cnt">×1</span></td></tr>
 <tr><td>多币种：原币 + 本位币折算，汇率带 as_of 与出处，无出处拒绝</td><td><code>ledger.fx-provenance</code></td><td><span class=tag>code</span><span class="cnt">×2</span></td></tr>
 <tr><td>对账只读滩头：四类差异含双侧原始引用，对外部系统零写入</td><td><code>recon.readonly-four-diffs</code></td><td><span class=tag>mcp_tool</span><span class=tag>test</span><span class="cnt">×3</span></td></tr>
-<tr><td>三个行业模板以四件套交付（连接器 pack / 舰队蓝图 / 科目映射 / 报表 preset），各件独立版本</td><td><code>templates.four-piece</code></td><td><span class=tag>asset</span><span class="cnt">×3</span></td></tr>
+<tr><td>四个行业模板以四件套交付（含农业溯源骨架）（连接器 pack / 舰队蓝图 / 科目映射 / 报表 preset），各件独立版本</td><td><code>templates.four-piece</code></td><td><span class=tag>asset</span><span class="cnt">×3</span></td></tr>
 <tr><td>扩展件：取价规则 pack（规则带出处）+ 四端页面集 pack（壹座底座契约）</td><td><code>templates.extension-packs</code></td><td><span class=tag>asset</span><span class="cnt">×2</span></td></tr>
 <tr><td>出网单口：商家数据只经连接器运行时读取，模板层不持端点、不发 HTTP、不读凭证</td><td><code>connector.single-egress</code></td><td><span class=tag>code</span><span class=tag>test</span><span class="cnt">×2</span></td></tr>
 <tr><td>连接器三态证据链（目录 provider / 执行器测试 / live 验收），缺一态即未接通</td><td><code>connector.three-state</code></td><td><span class=tag>asset</span><span class=tag>test</span><span class="cnt">×2</span></td></tr>
