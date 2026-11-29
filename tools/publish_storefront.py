@@ -132,14 +132,25 @@ STORES_SCRIPT = """
   all.type = "button"; all.className = "chip on"; all.textContent = "全部";
   box.appendChild(all);
   var none = document.getElementById("none");
+  var q = document.getElementById("shop-q");
   function apply(cat) {
+    var needle = (q && q.value ? q.value : "").trim().toLowerCase();
     var shown = 0;
     items.forEach(function (li) {
-      var ok = !cat || (li.getAttribute("data-cats") || "").split("|").indexOf(cat) !== -1;
+      var cats = (li.getAttribute("data-cats") || "").split("|");
+      var ok = !cat || cats.indexOf(cat) !== -1;
+      if (ok && needle) {
+        ok = li.textContent.toLowerCase().indexOf(needle) !== -1 ||
+             cats.join(" ").toLowerCase().indexOf(needle) !== -1;
+      }
       li.hidden = !ok; if (ok) shown += 1;
     });
     none.hidden = shown !== 0;
   }
+  if (q) q.addEventListener("input", function () {
+    var on = box.querySelector(".chip.on");
+    apply(on && on !== all ? on.textContent : "");
+  });
   cats.forEach(function (cat) {
     var b = document.createElement("button");
     b.type = "button"; b.className = "chip"; b.textContent = cat;
@@ -178,7 +189,10 @@ a:hover{color:var(--accent);border-color:var(--accent)}
 .id{margin-left:auto;color:var(--ink2);font-size:12px;
 font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .empty{color:var(--ink2)}
-.filter{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.filter{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.filter input{flex:1 1 240px;padding:8px 10px;border:1px solid var(--rule);border-radius:2px;
+font:inherit;font-size:14px;background:color-mix(in srgb,var(--paper) 60%,#fff);color:var(--ink)}
+#cat-filter{display:flex;gap:6px;flex-wrap:wrap}
 .chip{padding:4px 10px;border:1px solid var(--rule);border-radius:999px;
 background:transparent;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer}
 .chip.on{border-color:var(--accent);color:var(--accent)}
@@ -188,7 +202,10 @@ border-top:1px solid var(--rule);padding-top:12px}
 </style></head><body><div class="wrap">
 <h1>全部商店</h1>
 <div class="sub">生成于 __GENERATED__；只列当前可用的店。</div>
-<div class="filter" id="cat-filter"></div>
+<div class="filter">
+  <input id="shop-q" type="search" placeholder="搜索店名 / 租户 / 类目" autocomplete="off">
+  <span id="cat-filter"></span>
+</div>
 <ul id="shop-list">__ITEMS__</ul>
 <p class="empty" id="none" hidden>没有匹配该类目的店。</p>
 __SCRIPT__

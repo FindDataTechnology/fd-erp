@@ -359,6 +359,22 @@ SCRIPT = r"""
   ["t-paper", "t-accent"].forEach(function (id) {
     $(id).addEventListener("input", applyPreview);
   });
+  $("print-order").addEventListener("click", function () {
+    if (!current) return;
+    var node = document.getElementById("order-detail").cloneNode(true);
+    [].slice.call(node.querySelectorAll("button")).forEach(function (b) { b.remove(); });
+    var win = window.open("", "_blank");
+    if (!win) { msg("浏览器拦截了新窗口，请允许弹窗后重试。"); return; }
+    win.document.write("<html><head><title>订单 " + current + "</title>" +
+      "<style>body{font:14px/1.6 system-ui,sans-serif;padding:24px}" +
+      "table{width:100%;border-collapse:collapse;margin-top:10px}" +
+      "th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ccc}" +
+      "td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}</style>" +
+      "</head><body>" + node.innerHTML + "</body></html>");
+    win.document.close();
+    win.focus();
+    win.print();
+  });
   $("copy-ref").addEventListener("click", function () {
     if (!current) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -430,7 +446,8 @@ def render(tenant: str, api_base: str, title: str) -> str:
 
   <section class="card" id="order-detail" hidden>
     <h2>订单 <span id="det-ref"></span>
-      <button type="button" class="linklike" id="copy-ref">复制单号</button></h2>
+      <button type="button" class="linklike" id="copy-ref">复制单号</button>
+      <button type="button" class="linklike" id="print-order">打印 / 存 PDF</button></h2>
     <p class="hint" id="det-state"></p>
     <table><thead><tr><th scope="col">商品</th><th scope="col">数量</th>
       <th scope="col">单价</th><th scope="col">小计</th></tr></thead>
