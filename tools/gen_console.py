@@ -256,6 +256,31 @@ SCRIPT = r"""
                        font: $("t-font").value,
                        density: $("t-density").value } };
   }
+  function resetTheme() {
+    err(""); msg("恢复中…");
+    api("/merchant/theme", { method: "DELETE" }).then(function (pair) {
+      var body = pair[1];
+      if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
+      THEME.source = body.data.theme.source;
+      loadTheme();
+      msg(body.data.deleted ? "已删除本店保存的装修，回到部署主题。"
+          : "本店没有保存过的装修，当前就是部署主题。");
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+  }
+  function setRange(days) {
+    var to = new Date();
+    var pad = function (n) { return n < 10 ? "0" + n : "" + n; };
+    var fmt = function (d) {
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    };
+    $("orders-to").value = fmt(to);
+    if (days === 0) { $("orders-from").value = fmt(to); }
+    else if (days > 0) {
+      var from = new Date(to.getTime() - (days - 1) * 86400000);
+      $("orders-from").value = fmt(from);
+    } else { $("orders-from").value = ""; $("orders-to").value = ""; }
+    page = 0; renderOrders();
+  }
   function saveTheme() {
     err(""); msg("保存中…");
     api("/merchant/theme", { method: "PUT", body: collectTheme() }).then(function (pair) {
@@ -347,6 +372,10 @@ SCRIPT = r"""
   $("login-btn").addEventListener("click", login);
   $("batch-confirm").addEventListener("click", batchConfirm);
   $("export-csv").addEventListener("click", exportCsv);
+  $("theme-reset").addEventListener("click", resetTheme);
+  $("range-today").addEventListener("click", function () { setRange(0); });
+  $("range-7d").addEventListener("click", function () { setRange(7); });
+  $("range-all").addEventListener("click", function () { setRange(-1); });
   $("orders-q").addEventListener("input", function () { page = 0; renderOrders(); });
   $("orders-filter").addEventListener("change", function () { page = 0; renderOrders(); });
   $("orders-from").addEventListener("change", function () { page = 0; renderOrders(); });
@@ -429,6 +458,10 @@ def render(tenant: str, api_base: str, title: str) -> str:
         <option value="shipped">已移交履约</option></select></div>
       <div><label>日期从</label><input id="orders-from" type="date"></div>
       <div><label>日期到</label><input id="orders-to" type="date"></div>
+      <div><label>快捷</label><span>
+        <button type="button" class="ghost" id="range-today">今日</button>
+        <button type="button" class="ghost" id="range-7d">近 7 天</button>
+        <button type="button" class="ghost" id="range-all">全部</button></span></div>
     </div>
     <div class="row3">
       <div><label>数量</label><span class="hint" id="orders-count"></span></div>
@@ -485,6 +518,7 @@ def render(tenant: str, api_base: str, title: str) -> str:
       <iframe id="theme-preview" src="/shop/{esc(tenant)}/" title="店面预览" loading="lazy"></iframe>
     </div>
     <p><button type="button" id="theme-save">保存装修</button>
+      <button type="button" class="ghost" id="theme-reset">恢复部署主题</button>
       <span class="hint">保存后店面刷新即生效，无需重新发布页面。</span></p>
   </section>
   <p id="msg"></p><p id="err"></p>
