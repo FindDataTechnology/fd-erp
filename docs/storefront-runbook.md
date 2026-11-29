@@ -31,6 +31,8 @@ python3 fd-erp/tools/open_shop.py tenants/<你的店>.json             # 建 sch
 |---|---|---|
 | API 进程 | `fd-erp-vertical-api` 在跑，`ERP_TENANT_ID` 已设 | `curl /health` → `{"ok":true,...}` |
 | 零售渠道 | `ERP_RETAIL_CHANNEL` 已设（**不设 = 店面关闭**） | 见 §1 |
+| 商家令牌 | `ERP_MERCHANT_TOKEN` 已设（**不设 = 商家路由 503**，change `close-the-storefront-loop` D1） | `POST .../merchant/orders` 无令牌 → 401 |
+| 收款方式 | `ERP_STOREFRONT_SETTLEMENT` + `ERP_STOREFRONT_PAYEE` 已设（投影自租户清单，D4） | `GET /shop/$TENANT/payment-instructions` → 200 |
 | 内核 | 已跑过 migration（含 `0022_retail_payment_event`） | `fd-erp-ledger-mcp schema-version` → 0022 |
 | 静态托管 | 任意静态 HTTP 服务（nginx/Caddy/python -m http.server） | §4 |
 
@@ -86,22 +88,29 @@ curl -s -X POST "$BASE/shop/$TENANT/orders" \
 #       记下 order_ref（形如 SO-XXXXXXXXXX）
 # 负例：去掉 shipTo → 400 且 detail.missing=shipTo
 
-# ── 步骤 3：确认到账（商家身份）───────────────────────────────────
-curl -s -X POST "$BASE/shop/$TENANT/orders/<order_ref>/payment" \
-  -H "X-ERP-Tenant: $TENANT" -H 'Content-Type: application/json' \
+# ── 步骤 2b：买家读付款指引（匿名）───────────────────────────────
+curl -s "$BASE/shop/$TENANT/payment-instructions" | python3 -m json.tool
+# 判据：200；settlement/payee 来自租户声明；未声明 → 501 NOT_WIRED（不造默认账户）
+
+# ── 步骤 3：确认到账（商家令牌）──────────────────────────────────
+curl -s -X POST "$BASE/shop/$TENANT/merchant/orders/<order_ref>/payment" \
+  -H "X-ERP-Tenant: $TENANT" -H "X-ERP-Merchant-Token: $ERP_MERCHANT_TOKEN" \
+  -H 'Content-Type: application/json' \
   -d '{"amount":"<订单金额>","proofRef":"<银行流水号>"}' | python3 -m json.tool
 # 判据：200；requires_posting=false（平台不落分录）；duplicate=false
 # 负例：同参数再打一次 → duplicate=true，事件层不新增
-# 负例：去掉 X-ERP-Tenant → 401
+# 负例：去掉商家令牌 / 只带 X-ERP-Tenant（值等于路径租户）→ 401
+# 负例：进程未配 ERP_MERCHANT_TOKEN → 503 MERCHANT_NOT_CONFIGURED（不回落到租户头）
 
-# ── 步骤 4：进入履约（确认门）───────────────────────────────────
-# 未到账时确认必须被拒（确认即放货）：
-#   confirm_order(request_id) → 409 WORKFLOW_STATE「预付单尚未到账」
-# 到账后确认 → status=confirmed + handoff_ref 产生
-python3 - <<'PY'
-# 在 API 进程内或经运维入口调用：
-#   drivers.orders.confirm_order(request_id)
-PY
+# 商家订单列表（发现新单，无需逐条知道单号）：
+curl -s "$BASE/shop/$TENANT/merchant/orders" \
+  -H "X-ERP-Tenant: $TENANT" -H "X-ERP-Merchant-Token: $ERP_MERCHANT_TOKEN"
+
+# ── 步骤 4：进入履约（商家自助确认，不需要进主机）──────────────────
+# 未到账时确认必须被拒（确认即放货）→ 409 WORKFLOW_STATE「预付单尚未到账」
+curl -s -X POST "$BASE/shop/$TENANT/merchant/orders/<order_ref>/confirm" \
+  -H "X-ERP-Tenant: $TENANT" -H "X-ERP-Merchant-Token: $ERP_MERCHANT_TOKEN"
+# 判据：到账后 200，status=confirmed，handoff_ref 形如 FH-xxx；重复调用 duplicate=true
 curl -s "$BASE/shop/$TENANT/orders/<order_ref>" | python3 -m json.tool
 # 判据：status=confirmed；payment_state=received
 ```

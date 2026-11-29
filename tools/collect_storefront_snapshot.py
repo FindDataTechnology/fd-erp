@@ -75,6 +75,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"判不出：连不上 {url}——已写快照（available=false）到 {out}")
         return 2
 
+    # 付款指引（change: close-the-storefront-loop D4）：来自租户声明的收款方式，
+    # 是买家付款前要读的公开投影；未声明 ⇒ available=false + 原因（不造默认账户）。
+    pay_url = (f"{args.base_url.rstrip('/')}/shop/{args.tenant}"
+               "/payment-instructions")
+    payment: dict = {"available": False, "reason": "未声明收款方式"}
+    try:
+        with urllib.request.urlopen(pay_url, timeout=20) as resp:
+            pay_body = json.loads(resp.read().decode("utf-8"))
+        payment = {"available": True, **(pay_body.get("data") or {})}
+    except urllib.error.HTTPError as exc:
+        payment = ({"available": False, "reason": "本店未声明收款方式"}
+                   if exc.code == 501 else
+                   {"available": False,
+                    "reason": f"付款指引读面返回 {exc.code}"})
+    except (urllib.error.URLError, TimeoutError) as exc:
+        payment = {"available": False, "reason": f"连不上付款指引：{exc}"}
+    record["payment"] = payment
+
     products = body.get("data") or []
     record.update({
         "available": True,

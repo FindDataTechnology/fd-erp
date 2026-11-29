@@ -153,6 +153,66 @@ def _order_form() -> str:
 """
 
 
+def _buyer_tools(payment: dict) -> str:
+    """付款指引 + 凭单号查状态（change: close-the-storefront-loop D3/D4）。
+
+    付款信息来自快照（租户声明投影）；未声明就如实说，不摆账号、不出按钮。
+    查单走匿名读面 `GET /shop/{tenant}/orders/{ref}`——页面无状态、无存储。
+    """
+    if payment.get("available"):
+        pay = (f'<p>收款方式：{_esc(payment.get("settlement"))}</p>'
+               f'<p>收款去向：{_esc(payment.get("payee"))}</p>'
+               f'<p class="hint">{_esc(payment.get("instructions") or "")}</p>')
+    else:
+        pay = ('<p class="hint">本店尚未声明收款方式，暂无法付款：'
+               f'{_esc(payment.get("reason") or "未声明")}</p>')
+    return """
+<section class="order" id="payment">
+  <h2>付款</h2>
+""" + pay + """
+</section>
+<form class="order" id="status-form">
+  <h2>查询订单</h2>
+  <div class="hint">输入下单时得到的订单号，查看到账与履约状态。</div>
+  <label for="status-ref">订单号</label><input id="status-ref" name="ref" required>
+  <button type="submit" id="status-submit">查询</button>
+  <div id="status-result" role="status" aria-live="polite"></div>
+</form>
+<script>
+(function () {
+  var API = document.body.dataset.api;
+  var tenant = document.body.dataset.tenant;
+  var form = document.getElementById("status-form");
+  var out = document.getElementById("status-result");
+  var submit = document.getElementById("status-submit");
+  form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    if (!API || !tenant) { out.className = "err"; out.textContent = "本页未配置店面接口地址。"; return; }
+    var ref = document.getElementById("status-ref").value.trim();
+    submit.disabled = true; out.className = ""; out.textContent = "查询中…";
+    try {
+      var res = await fetch(API.replace(/\\/+$/, "") + "/shop/" + encodeURIComponent(tenant) +
+        "/orders/" + encodeURIComponent(ref));
+      var body = await res.json();
+      if (!res.ok || !body.ok) {
+        var err = (body && body.error) || {};
+        out.className = "err"; out.textContent = "未找到：" + (err.message || res.status);
+        return;
+      }
+      var d = body.data;
+      out.className = "ok";
+      out.textContent = "订单 " + d.order_ref + "：" + (d.payment_state === "received" ? "已到账" : "待付款") +
+        (d.status === "confirmed" ? "，已确认履约" : "，待商家确认") +
+        "；金额 " + d.amount_total + " " + d.currency;
+    } catch (e) {
+      out.className = "err"; out.textContent = "网络错误：" + (e && e.message ? e.message : e);
+    } finally { submit.disabled = false; }
+  });
+})();
+</script>
+"""
+
+
 def _esc(v) -> str:
     return html.escape(str(v if v is not None else ""))
 
@@ -196,6 +256,8 @@ def render(snapshot: dict) -> str:
         body.append("</div>")
         if api_base:
             body.append(_order_form())
+    if api_base:
+        body.append(_buyer_tools(snapshot.get("payment") or {}))
 
     as_of_line = (f'<span class="sub">数据期 {_esc(as_of[:10])}</span>' if as_of else "")
     return "\n".join([

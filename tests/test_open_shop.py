@@ -68,7 +68,10 @@ def test_dry_run_creates_nothing(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "ERP_TENANT_ID=shop_new" in out
     assert "ERP_RETAIL_CHANNEL=retail-online" in out
+    assert "ERP_MERCHANT_TOKEN=" in out
+    assert "ERP_STOREFRONT_PAYEE=" in out
     assert f"/shop/shop_new/products" in out
+    assert "/merchant/orders/" in out
 
 
 def test_rejected_manifest_creates_nothing(tmp_path):

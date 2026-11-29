@@ -117,6 +117,9 @@ def next_steps(m: dict, data_dir: Path) -> str:
 ERP_TENANT_ID={tenant}
 ERP_RETAIL_CHANNEL={channel}
 ERP_API_DATA_DIR={data_dir}
+ERP_MERCHANT_TOKEN=<生成一个随机串并只交给商家；不设 = 商家路由 503>
+ERP_STOREFRONT_SETTLEMENT={m["settlement"]}
+ERP_STOREFRONT_PAYEE="{m["payee"]}"
 ERP_LEDGER_DATABASE_URL=<与其它租户同一个库；schema 由脚本已建>
 
 # 2) 店面快照与静态产物（在能访问该 API 的机器上跑）
@@ -131,10 +134,13 @@ curl -s -X POST "$BASE/shop/{tenant}/orders" -H 'Content-Type: application/json'
   -H "Idempotency-Key: open-$(date +%s)" \\
   -d '{{"lines":[{{"productId":"<code>","qty":1}}],\\
        "shipTo":{{"name":"验收","phone":"13800000000"}}}}'
-curl -s -X POST "$BASE/shop/{tenant}/orders/<order_ref>/payment" \\
-  -H "X-ERP-Tenant: {tenant}" -H 'Content-Type: application/json' \\
+curl -s "$BASE/shop/{tenant}/payment-instructions" | python3 -m json.tool
+curl -s -X POST "$BASE/shop/{tenant}/merchant/orders/<order_ref>/payment" \\
+  -H "X-ERP-Tenant: {tenant}" -H "X-ERP-Merchant-Token: $ERP_MERCHANT_TOKEN" \\
+  -H 'Content-Type: application/json' \\
   -d '{{"amount":"<金额>","proofRef":"<流水号>"}}'
-# 第 4 步：确认门（未到账必须被拒；到账后 confirmed + handoff）
+curl -s -X POST "$BASE/shop/{tenant}/merchant/orders/<order_ref>/confirm" \\
+  -H "X-ERP-Tenant: {tenant}" -H "X-ERP-Merchant-Token: $ERP_MERCHANT_TOKEN"
 
 收款：{m["settlement"]}（{m["payee"]}）
 履约：{m["fulfillment"]}

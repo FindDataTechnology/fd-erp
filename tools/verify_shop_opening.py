@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -49,7 +50,7 @@ def _req(method: str, url: str, body: dict | None = None,
         raise SystemExit(f"判不出：连不上 {url}（{e}）")
 
 
-def verify(base: str, tenant: str) -> dict:
+def verify(base: str, tenant: str, merchant_token: str) -> dict:
     """四步。每步返回 {ok, detail}，不成立即整个判为未开张。"""
     base = base.rstrip("/")
     steps: list[dict] = []
@@ -97,9 +98,11 @@ def verify(base: str, tenant: str) -> dict:
 
     # ── 3. 确认到账（商家身份）──
     amount = d.get("amount_total")
-    status, body = _req("POST", f"{base}/shop/{tenant}/orders/{ref}/payment",
+    merchant_h = {"X-ERP-Tenant": tenant,
+                  "X-ERP-Merchant-Token": merchant_token}
+    status, body = _req("POST", f"{base}/shop/{tenant}/merchant/orders/{ref}/payment",
                         {"amount": amount, "proofRef": f"verify-{idem}"},
-                        {"X-ERP-Tenant": tenant})
+                        merchant_h)
     pd = body.get("data") or {}
     ok3 = status == 200 and pd.get("received") is True and pd.get("requires_posting") is False
     steps.append({"step": "3-record-payment", "ok": bool(ok3), "status": status,
@@ -108,21 +111,21 @@ def verify(base: str, tenant: str) -> dict:
     if not ok3:
         return {"opened": False, "steps": steps}
 
-    # ── 4. 进入履约（到账后订单可确认）──
-    # 确认门在服务端进程里（drivers.orders.confirm_order），REST 只暴露读面；
-    # 因此这一步判据是「订单已可确认」的两个服务端事实同时成立：
-    #   a) 到账事实已落（payment_state=received）
-    #   b) 订单仍为 pending（未被误推进）——未到账时确认会被 409 挡住，现在不该再有该错
-    status, body = _req("GET", f"{base}/shop/{tenant}/orders/{ref}")
-    od = body.get("data") or {}
-    ok4 = status == 200 and od.get("payment_state") == "received"
-    steps.append({"step": "4-ready-for-fulfillment", "ok": bool(ok4), "status": status,
-                  "order_status": od.get("status"),
-                  "payment_state": od.get("payment_state"),
-                  **({} if ok4 else {
-                      "reason": "订单未显示已到账——确认门的前置不成立",
-                      "note": "确认动作本身在服务端进程内（REST 未暴露），"
-                              "本步验的是它的前置事实"})})
+    # ── 4. 进入履约（商家自助确认，change close-the-storefront-loop D2）──
+    # 确认门现在是 REST 动作（商家令牌授权），确认即移交履约并产生 handoff_ref。
+    status, body = _req("POST", f"{base}/shop/{tenant}/merchant/orders/{ref}/confirm",
+                        {}, merchant_h)
+    cd = body.get("data") or {}
+    ok4 = (status == 200 and cd.get("status") == "confirmed"
+           and str(cd.get("handoff_ref") or "").startswith("FH-"))
+    if ok4:
+        status2, body2 = _req("GET", f"{base}/shop/{tenant}/orders/{ref}")
+        od = body2.get("data") or {}
+        ok4 = status2 == 200 and od.get("payment_state") == "received" \
+            and od.get("status") == "confirmed"
+    steps.append({"step": "4-enter-fulfillment", "ok": bool(ok4), "status": status,
+                  "handoff_ref": cd.get("handoff_ref"),
+                  **({} if ok4 else {"reason": body.get("error") or "确认/移交未成立"})})
 
     return {"opened": all(s["ok"] for s in steps), "tenant": tenant,
             "base": base, "order_ref": ref, "steps": steps}
@@ -132,6 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="店面开张验收（四步链路真跑）")
     ap.add_argument("--base", required=True, help="对外可达的 API 基址")
     ap.add_argument("--tenant", required=True)
+    ap.add_argument("--merchant-token", default=os.environ.get("ERP_MERCHANT_TOKEN", ""))
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 

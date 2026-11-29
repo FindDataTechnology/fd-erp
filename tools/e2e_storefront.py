@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -43,8 +44,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True)
     ap.add_argument("--tenant", required=True)
+    ap.add_argument("--merchant-token", default=os.environ.get("ERP_MERCHANT_TOKEN", ""))
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
+    if not a.merchant_token:
+        raise SystemExit("判不出：缺商家令牌（--merchant-token 或 ERP_MERCHANT_TOKEN）")
     base, tenant = a.base.rstrip("/"), a.tenant
     steps = []
 
@@ -97,9 +101,10 @@ def main(argv=None):
          status=st, payment_state=(body.get("data") or {}).get("payment_state"))
 
     # 5 商家登记到账
-    st, body = call("POST", f"{base}/shop/{tenant}/orders/{ref}/payment",
+    merchant_h = {"X-ERP-Tenant": tenant, "X-ERP-Merchant-Token": a.merchant_token}
+    st, body = call("POST", f"{base}/shop/{tenant}/merchant/orders/{ref}/payment",
                     {"amount": d.get("amount_total"), "proofRef": f"e2e-{idem}"},
-                    {"X-ERP-Tenant": tenant})
+                    merchant_h)
     pd = body.get("data") or {}
     if not step("5-merchant-records-payment",
                 st == 200 and pd.get("received") is True
@@ -108,9 +113,9 @@ def main(argv=None):
         return _out(steps, a.json)
 
     # 6 幂等
-    st, body = call("POST", f"{base}/shop/{tenant}/orders/{ref}/payment",
+    st, body = call("POST", f"{base}/shop/{tenant}/merchant/orders/{ref}/payment",
                     {"amount": d.get("amount_total"), "proofRef": f"e2e-{idem}"},
-                    {"X-ERP-Tenant": tenant})
+                    merchant_h)
     step("6-payment-idempotent", (body.get("data") or {}).get("duplicate") is True, status=st)
 
     # 7 到账后状态推进
@@ -118,6 +123,15 @@ def main(argv=None):
     step("7-paid-order-received",
          st == 200 and (body.get("data") or {}).get("payment_state") == "received",
          status=st, payment_state=(body.get("data") or {}).get("payment_state"))
+
+    # 7b 商家确认 → 移交履约（change close-the-storefront-loop D2）
+    st, body = call("POST", f"{base}/shop/{tenant}/merchant/orders/{ref}/confirm",
+                    {}, merchant_h)
+    cd = body.get("data") or {}
+    step("7b-merchant-confirms-handoff",
+         st == 200 and cd.get("status") == "confirmed"
+         and str(cd.get("handoff_ref") or "").startswith("FH-"),
+         status=st, handoff_ref=cd.get("handoff_ref"))
 
     # 8 跨店不可见
     st, body = call("GET", f"{base}/shop/{tenant}-other/products")

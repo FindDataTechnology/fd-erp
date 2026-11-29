@@ -112,10 +112,33 @@ def test_missing_snapshot_is_undetermined_not_pass(tmp_path):
 
 
 def test_no_orders_or_buyer_data_in_snapshot(tmp_path):
-    """快照只含公开读面字段：不含订单、买家、到账。"""
+    """快照只含公开读面字段：不含订单、买家、到账（页面只带查单动作，不内联订单）。"""
     snap = tmp_path / "s.json"
     snap.write_text(json.dumps(_snap([_p()]), ensure_ascii=False), encoding="utf-8")
     gs.main(["--snapshot", str(snap), "--out", str(tmp_path / "o")])
     blob = (tmp_path / "o" / "index.html").read_text(encoding="utf-8")
-    for forbidden in ("order_ref", "船", "ship_to", "phone", "proof_ref"):
+    for forbidden in ("ship_to", "phone", "proof_ref", "收货人"):
         assert forbidden not in blob, forbidden
+
+
+def test_payment_instructions_rendered_from_snapshot():
+    """付款指引来自租户声明投影；未声明就如实说，不摆账号、不出按钮。"""
+    snap = _snap([_p()], api_base="https://api.example.com")
+    snap["payment"] = {"available": True, "settlement": "offline_transfer",
+                       "payee": "示例银行 6222-0000", "instructions": "转账备注填订单号"}
+    page = gs.render(snap)
+    assert "示例银行 6222-0000" in page
+    assert "转账备注填订单号" in page
+
+    snap["payment"] = {"available": False, "reason": "本店未声明收款方式"}
+    page2 = gs.render(snap)
+    assert "本店未声明收款方式" in page2
+    assert "示例银行" not in page2
+
+
+def test_order_status_query_only_with_api_base():
+    """查单表单只在有接口地址时出现（与下单表单同一判据）。"""
+    with_api = gs.render(_snap([_p()], api_base="https://api.example.com"))
+    assert 'id="status-form"' in with_api
+    without = gs.render(_snap([_p()]))
+    assert 'id="status-form"' not in without

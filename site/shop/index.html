@@ -130,5 +130,50 @@ padding-top:14px;}
 })();
 </script>
 
+
+<section class="order" id="payment">
+  <h2>付款</h2>
+<p class="hint">本店尚未声明收款方式，暂无法付款：未声明</p>
+</section>
+<form class="order" id="status-form">
+  <h2>查询订单</h2>
+  <div class="hint">输入下单时得到的订单号，查看到账与履约状态。</div>
+  <label for="status-ref">订单号</label><input id="status-ref" name="ref" required>
+  <button type="submit" id="status-submit">查询</button>
+  <div id="status-result" role="status" aria-live="polite"></div>
+</form>
+<script>
+(function () {
+  var API = document.body.dataset.api;
+  var tenant = document.body.dataset.tenant;
+  var form = document.getElementById("status-form");
+  var out = document.getElementById("status-result");
+  var submit = document.getElementById("status-submit");
+  form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    if (!API || !tenant) { out.className = "err"; out.textContent = "本页未配置店面接口地址。"; return; }
+    var ref = document.getElementById("status-ref").value.trim();
+    submit.disabled = true; out.className = ""; out.textContent = "查询中…";
+    try {
+      var res = await fetch(API.replace(/\/+$/, "") + "/shop/" + encodeURIComponent(tenant) +
+        "/orders/" + encodeURIComponent(ref));
+      var body = await res.json();
+      if (!res.ok || !body.ok) {
+        var err = (body && body.error) || {};
+        out.className = "err"; out.textContent = "未找到：" + (err.message || res.status);
+        return;
+      }
+      var d = body.data;
+      out.className = "ok";
+      out.textContent = "订单 " + d.order_ref + "：" + (d.payment_state === "received" ? "已到账" : "待付款") +
+        (d.status === "confirmed" ? "，已确认履约" : "，待商家确认") +
+        "；金额 " + d.amount_total + " " + d.currency;
+    } catch (e) {
+      out.className = "err"; out.textContent = "网络错误：" + (e && e.message ? e.message : e);
+    } finally { submit.disabled = false; }
+  });
+})();
+</script>
+
 <div class="note">本页是静态快照：商品与价格由店面 API 的公开读面导出，页面只展示「当前可售」的商品。下单经同一 API 提交（预付单，钱进商家自有账户，平台不经手资金）。无可售商品时如实标注，不摆样例，不写占位价。</div>
 </div></body></html>
