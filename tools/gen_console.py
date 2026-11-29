@@ -100,7 +100,7 @@ SCRIPT = r"""
   }
 
   function loadOrders() {
-    err(""); msg("加载订单…");
+    err("");
     api("/merchant/orders?limit=100").then(function (pair) {
       var body = pair[1];
       if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
@@ -119,12 +119,12 @@ SCRIPT = r"""
         tr.addEventListener("click", function () { openOrder(r.order_ref, tr); });
         tbody.appendChild(tr);
       });
-      msg(body.data.length ? "" : "暂无订单。");
+      if (!body.data.length) msg("暂无订单。");
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
   }
 
   function openOrder(ref, tr) {
-    err(""); msg("");
+    err("");
     [].slice.call(document.querySelectorAll("#orders-body tr")).forEach(function (x) {
       x.classList.remove("sel");
     });
