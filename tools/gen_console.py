@@ -421,7 +421,21 @@ SCRIPT = r"""
     } else { window.prompt("复制单号", current); }
   });
   $("pay-btn").addEventListener("click", recordPayment);
+  function cancelOrder() {
+    if (!current) return;
+    if (!window.confirm("取消订单 " + current + "？仅未付款、未确认的单可取消。")) return;
+    err(""); msg("取消中…");
+    api("/merchant/orders/" + encodeURIComponent(current) + "/cancel",
+        { method: "POST", body: { reason: "merchant_console" } })
+      .then(function (pair) {
+        var body = pair[1];
+        if (!body.ok) { msg(""); err(body.error && body.error.message); return; }
+        msg(body.data.duplicate ? "该单已取消（幂等命中）。" : "已取消（仅留痕，不退款）。");
+        loadOrders(); openOrder(current, null);
+      }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+  }
   $("confirm-btn").addEventListener("click", confirmOrder);
+  $("cancel-btn").addEventListener("click", cancelOrder);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); } else { show(false); }
 })();
 </script>
@@ -501,7 +515,8 @@ def render(tenant: str, api_base: str, title: str) -> str:
         placeholder="银行流水号 / 平台回单号"></div>
     </div>
     <p><button type="button" id="pay-btn">登记到账</button>
-       <button type="button" class="ghost" id="confirm-btn">确认发货</button></p>
+       <button type="button" class="ghost" id="confirm-btn">确认发货</button>
+       <button type="button" class="ghost" id="cancel-btn">取消订单（仅未付款）</button></p>
   </section>
 
   <section class="card" id="theme-form" hidden>
