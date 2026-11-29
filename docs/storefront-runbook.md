@@ -164,6 +164,23 @@ python3 fd-erp/tools/publish_storefront.py --check-index
   店面页面已运行时跟随，刷新即生效，无需重启、无需重新生成页面。
 - 回滚装修：删除该文件（或 PUT 合法默认主题），即回到部署 env 的主题。
 
+## 2.3 店目录同步（shops.json → fd-shop-directory）
+
+目录只存指针；同步脚本按 tenant 幂等 upsert，`--prune` 只撤回发布清单里有、本次索引里没有的店：
+
+```bash
+# 在能访问目录服务的 pod 内（目录是 ClusterIP；写入要 token）
+kubectl -n fd-prod cp fd-erp/tools/sync_shop_directory.py <api-pod>:/tmp/
+kubectl -n fd-prod cp fd-erp/site/shop/shops.json <api-pod>:/tmp/
+kubectl -n fd-prod exec <api-pod> -- env \
+  SHOP_DIRECTORY_URL=http://10.43.149.64 \
+  SHOP_DIRECTORY_WRITE_TOKEN=<secret fd-shop-directory-secret> \
+  python /tmp/sync_shop_directory.py --index /tmp/shops.json [--prune]
+```
+
+实测（2026-11-30）：两店 upsert 200；`/directory/search?category=饮品` 返回两条 pointer，
+`public_base` 与 `shops.json` 一致。
+
 ## 3. 店面静态产物
 
 产物**只展示公开读面**，不含订单、买家、到账（那些不是公开数据）。
