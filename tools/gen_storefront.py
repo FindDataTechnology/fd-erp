@@ -139,6 +139,26 @@ text-align:center;color:var(--ink3);}}
 .empty strong{{display:block;color:var(--ink);font-size:18px;margin-bottom:8px;}}
 .note{{margin-top:28px;font-size:12.5px;color:var(--ink3);
 border-top:1px solid var(--rule);padding-top:14px;}}
+.sr-only{{position:absolute;left:-9999px}}
+.tools{{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;}}
+.tools input[type="search"]{{flex:1 1 240px;padding:8px 10px;border:1px solid var(--rule);
+border-radius:2px;font:inherit;font-size:var(--fs);background:color-mix(in srgb,var(--paper) 60%,#fff);color:var(--ink);}}
+.chips{{display:flex;flex-wrap:wrap;gap:6px;}}
+.chip{{padding:4px 10px;border:1px solid var(--rule);border-radius:999px;
+background:transparent;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;}}
+.chip.is-on{{border-color:var(--accent);color:var(--accent);}}
+.linklike{{background:none;border:0;padding:0;color:var(--accent);font:inherit;
+font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}}
+.cart-lines,.recent-list{{list-style:none;margin:8px 0 14px;padding:0;}}
+.cart-line{{display:grid;grid-template-columns:1fr 72px auto auto;gap:10px;align-items:center;
+padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px;}}
+.cart-line input{{width:64px;padding:4px 6px;border:1px solid var(--rule);border-radius:2px;
+font:inherit;background:var(--paper);color:var(--ink);}}
+.cart-price{{font-family:var(--mono);font-variant-numeric:tabular-nums lining-nums;color:var(--ink2);}}
+.recent-list li{{padding:4px 0;}}
+details.direct{{margin-top:14px;border-top:1px dashed var(--rule);padding-top:10px;}}
+details.direct summary{{cursor:pointer;font-size:13px;color:var(--ink2);}}
+[hidden]{{display:none!important}}
 @media (max-width:520px){{.order .row{{grid-template-columns:1fr}}}}
 @media (prefers-reduced-motion:reduce){{*{{transition:none!important;
 animation:none!important}}}}
@@ -168,95 +188,94 @@ body.preset-market .cat{{text-transform:uppercase;}}
 
 
 
-def _order_form() -> str:
-    """下单表单 + 提交脚本。
+def _products_section(products: list[dict], api_base: str) -> str:
+    """商品区：过滤条 + 类目标签 + 卡片（数据属性供页面过滤与购物车用）。"""
+    chips: list[str] = []
+    seen: set[str] = set()
+    for p in products:
+        cat = str(p.get("category") or "").strip()
+        if cat and cat not in seen:
+            seen.add(cat)
+            chips.append(f'<button type="button" class="chip" data-cat="{_esc(cat)}">'
+                         f'{_esc(cat)}</button>')
+    out = [
+        '<div class="tools" id="filter-bar">',
+        '<label class="sr-only" for="filter-q">搜索商品</label>',
+        '<input id="filter-q" type="search" placeholder="搜索商品名或类目" '
+        'autocomplete="off">',
+        '<div class="chips"><button type="button" class="chip is-on" '
+        'data-cat="">全部</button>' + "".join(chips) + "</div>",
+        "</div>",
+        '<div class="grid" id="product-grid">',
+    ]
+    for p in products:
+        img = (p.get("images") or [None])[0]
+        code = _esc(p.get("productId"))
+        out.append(
+            f'<article class="card" data-product="{code}" '
+            f'data-name="{_esc(p.get("title"))}" data-category="{_esc(p.get("category"))}" '
+            f'data-price="{_esc(p.get("unit_price"))}" '
+            f'data-currency="{_esc(p.get("currency"))}">')
+        if img:
+            out.append(f'<img src="{_esc(img)}" alt="{_esc(p.get("title"))}" loading="lazy">')
+        out.append(f'<div class="body"><h2>{_esc(p.get("title"))}</h2>'
+                   f'<span class="cat">{_esc(p.get("category"))}</span>'
+                   f'<div class="price">{_esc(p.get("unit_price"))}'
+                   f'<small>{_esc(p.get("currency"))}</small></div>'
+                   + (f'<button type="button" data-add="{code}">加入</button>'
+                      if api_base else '')
+                   + '</div>')
+        out.append("</article>")
+    out.append("</div>")
+    out.append('<p class="empty" id="filter-empty" hidden>无匹配商品。'
+               '<button type="button" id="filter-clear" class="linklike">清除筛选</button></p>')
+    return "\n".join(out)
 
-    为什么表单在页面里而数据不在：页面是静态产物（可缓存、可私域部署），
-    但下单必须打 API —— 所以只带**接口地址**（`api_base`，从快照来），不带任何
-    订单数据。买家填的收货信息只经浏览器直接 POST 给 API，不经过本页任何存储。
+
+def _cart_section() -> str:
+    """购物车：只在本机保存商品标识与数量，收货信息永不落本地。"""
+    return """
+<section class="order js-only" id="cart-section">
+  <h2>购物车</h2>
+  <p class="hint">购物车只在本机浏览器保存商品与数量；收货信息只在提交时发给本店。</p>
+  <ul class="cart-lines" id="cart-lines"></ul>
+  <p class="hint" id="cart-empty">购物车是空的——在上方商品中「加入」，或使用下面的单行直填。</p>
+  <button type="button" id="cart-clear" class="linklike" hidden>清空购物车</button>
+</section>
+"""
+
+
+def _order_form() -> str:
+    """下单表单（支持购物车多行；保留单行直填作为降级）。
+
+    页面是静态产物，只带接口地址；收货信息只经浏览器直接 POST 给 API。
     """
     return """
-<form class="order" id="order-form">
+<form class="order js-only" id="order-form">
   <h2>下单</h2>
-  <div class="hint">预付单：提交后本店会告知付款方式，钱进本店自有账户，平台不经手资金。</div>
+  <div class="hint">预付单：钱进本店自有账户，平台不经手资金。金额以下单结果为准。</div>
   <div class="row">
     <div><label for="ship-name">收货人</label><input id="ship-name" name="name" required></div>
     <div><label for="ship-phone">联系电话</label><input id="ship-phone" name="phone" required></div>
   </div>
   <label for="ship-address">收货地址</label><input id="ship-address" name="address">
-  <div class="row">
-    <div><label for="line-code">商品编码</label><input id="line-code" name="code" required></div>
-    <div><label for="line-qty">数量</label><input id="line-qty" name="qty" type="number" min="1" value="1" required></div>
-  </div>
+  <details class="direct">
+    <summary>单行直填（购物车为空时使用）</summary>
+    <div class="row">
+      <div><label for="line-code">商品编码</label><input id="line-code" name="code"></div>
+      <div><label for="line-qty">数量</label><input id="line-qty" name="qty" type="number"
+        min="1" max="999" value="1"></div>
+    </div>
+  </details>
   <button type="submit" id="order-submit">提交订单</button>
   <div id="order-result" role="status" aria-live="polite"></div>
+  <button type="button" id="copy-link" class="linklike" hidden>复制查单链接</button>
 </form>
-<script>
-(function () {
-  var API = document.body.dataset.api;
-  var tenant = document.body.dataset.tenant;
-  var form = document.getElementById("order-form");
-  var out = document.getElementById("order-result");
-  var submit = document.getElementById("order-submit");
-  // 「加入订单」把编码填进表单：不引入购物车状态，页面保持无状态
-  document.querySelectorAll("[data-add]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      document.getElementById("line-code").value = btn.getAttribute("data-add");
-      document.getElementById("line-qty").focus();
-    });
-  });
-  form.addEventListener("submit", async function (ev) {
-    ev.preventDefault();
-    if (!API || !tenant) {
-      out.className = "err";
-      out.textContent = "本页未配置店面接口地址，无法提交订单。";
-      return;
-    }
-    submit.disabled = true;
-    out.className = "";
-    out.textContent = "提交中…";
-    try {
-      var res = await fetch(API.replace(/\\/+$/, "") + "/shop/" + encodeURIComponent(tenant) + "/orders", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "idempotency-key": "web-" + Date.now() + "-" + Math.random().toString(36).slice(2)
-        },
-        body: JSON.stringify({
-          lines: [{ productId: form.code.value.trim(), qty: Number(form.qty.value) }],
-          shipTo: { name: form.name.value.trim(), phone: form.phone.value.trim(), address: form.address.value.trim() }
-        })
-      });
-      var body = await res.json();
-      if (!res.ok || !body.ok) {
-        var err = (body && body.error) || {};
-        out.className = "err";
-        out.textContent = "下单未成功：" + (err.message || res.status) +
-          (err.detail && err.detail.missing ? "（缺 " + err.detail.missing + "）" : "");
-        return;
-      }
-      var d = body.data;
-      out.className = "ok";
-      out.textContent = "已受理。订单号 " + d.order_ref + "，金额 " + d.amount_total + " " +
-        d.currency + "。当前状态：待付款——付款方式见下方「付款」，付款后凭单号在「查询订单」查看到账。";
-    } catch (e) {
-      out.className = "err";
-      out.textContent = "网络错误：" + (e && e.message ? e.message : e);
-    } finally {
-      submit.disabled = false;
-    }
-  });
-})();
-</script>
 """
 
 
 def _buyer_tools(payment: dict) -> str:
-    """付款指引 + 凭单号查状态（change: close-the-storefront-loop D3/D4）。
-
-    付款信息来自快照（租户声明投影）；未声明就如实说，不摆账号、不出按钮。
-    查单走匿名读面 `GET /shop/{tenant}/orders/{ref}`——页面无状态、无存储。
-    """
+    """付款指引 + 最近订单 + 凭单号查状态（含深链）。"""
     if payment.get("available"):
         pay = (f'<p>收款方式：{_esc(payment.get("settlement"))}</p>'
                f'<p>收款去向：{_esc(payment.get("payee"))}</p>'
@@ -269,43 +288,349 @@ def _buyer_tools(payment: dict) -> str:
   <h2>付款</h2>
 """ + pay + """
 </section>
-<form class="order" id="status-form">
+<section class="order js-only" id="recent-section" hidden>
+  <h2>最近订单</h2>
+  <p class="hint">只在本机保存订单号，便于回访查询。</p>
+  <ul class="recent-list" id="recent-list"></ul>
+  <button type="button" id="recent-clear" class="linklike">清除本地记录</button>
+</section>
+<form class="order js-only" id="status-form">
   <h2>查询订单</h2>
   <div class="hint">输入下单时得到的订单号，查看到账与履约状态。</div>
-  <label for="status-ref">订单号</label><input id="status-ref" name="ref" required>
+  <label for="status-ref">订单号</label><input id="status-ref" name="ref"
+    autocomplete="off" required>
   <button type="submit" id="status-submit">查询</button>
   <div id="status-result" role="status" aria-live="polite"></div>
 </form>
+"""
+
+
+def _page_script() -> str:
+    """页面全部交互：主题跟随、过滤、购物车、下单、最近订单、深链、查单。
+
+    安全口径：本地存储与 URL 一律当作不可信——先按形状校验再写 DOM（textContent），
+    主题令牌只经 setProperty 写入，从不拼接样式表文本。
+    """
+    return r"""
 <script>
 (function () {
-  var API = document.body.dataset.api;
-  var tenant = document.body.dataset.tenant;
-  var form = document.getElementById("status-form");
-  var out = document.getElementById("status-result");
-  var submit = document.getElementById("status-submit");
-  form.addEventListener("submit", async function (ev) {
-    ev.preventDefault();
-    if (!API || !tenant) { out.className = "err"; out.textContent = "本页未配置店面接口地址。"; return; }
-    var ref = document.getElementById("status-ref").value.trim();
-    submit.disabled = true; out.className = ""; out.textContent = "查询中…";
+  var API = (document.body.dataset.api || "").replace(/\/+$/, "");
+  var tenant = document.body.dataset.tenant || "";
+  var $ = function (id) { return document.getElementById(id); };
+  var REF_RE = /^SO-[0-9A-F]{10}$/;
+  var QTY_MAX = 999;
+
+  function storeKey(kind) { return "shop:" + tenant + ":" + kind + ":v1"; }
+  function readStore(kind) {
     try {
-      var res = await fetch(API.replace(/\\/+$/, "") + "/shop/" + encodeURIComponent(tenant) +
-        "/orders/" + encodeURIComponent(ref));
-      var body = await res.json();
+      var raw = localStorage.getItem(storeKey(kind));
+      var val = raw ? JSON.parse(raw) : null;
+      return val;
+    } catch (e) { return null; }
+  }
+  function writeStore(kind, val) {
+    try { localStorage.setItem(storeKey(kind), JSON.stringify(val)); return true; }
+    catch (e) { return false; }
+  }
+
+  // ---- 商品数据（只来自静态快照）----
+  var cards = [].slice.call(document.querySelectorAll("#product-grid .card"));
+  var catalog = {};
+  cards.forEach(function (c) {
+    catalog[c.dataset.product] = {
+      name: c.dataset.name || c.dataset.product,
+      category: c.dataset.category || "",
+      price: c.dataset.price || "",
+      currency: c.dataset.currency || ""
+    };
+  });
+
+  // ---- 过滤 ----
+  var q = $("filter-q"), chips = [].slice.call(document.querySelectorAll(".chip"));
+  var emptyNote = $("filter-empty");
+  var activeCat = "";
+  function applyFilter() {
+    var needle = (q ? q.value : "").trim().toLowerCase();
+    var shown = 0;
+    cards.forEach(function (c) {
+      var okCat = !activeCat || c.dataset.category === activeCat;
+      var hay = ((c.dataset.name || "") + " " + (c.dataset.category || "")).toLowerCase();
+      var ok = okCat && (!needle || hay.indexOf(needle) !== -1);
+      c.hidden = !ok;
+      if (ok) shown += 1;
+    });
+    if (emptyNote) emptyNote.hidden = shown !== 0 || cards.length === 0;
+  }
+  if (q) q.addEventListener("input", applyFilter);
+  chips.forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      activeCat = chip.dataset.cat || "";
+      chips.forEach(function (c) { c.classList.toggle("is-on", c === chip); });
+      applyFilter();
+    });
+  });
+  var filterClear = $("filter-clear");
+  if (filterClear) filterClear.addEventListener("click", function () {
+    if (q) q.value = ""; activeCat = "";
+    chips.forEach(function (c) { c.classList.toggle("is-on", !c.dataset.cat); });
+    applyFilter();
+  });
+
+  // ---- 购物车（只存商品与数量）----
+  var cart = readStore("cart");
+  if (!Array.isArray(cart)) cart = [];
+  cart = cart.filter(function (l) {
+    return l && catalog[l.productId] &&
+      typeof l.qty === "number" && l.qty >= 1 && l.qty <= QTY_MAX;
+  });
+  var cartList = $("cart-lines"), cartEmpty = $("cart-empty"), cartClear = $("cart-clear");
+  function persistCart() { writeStore("cart", cart); }
+  function renderCart() {
+    if (!cartList) return;
+    cartList.textContent = "";
+    cart.forEach(function (line) {
+      var item = catalog[line.productId];
+      var li = document.createElement("li");
+      li.className = "cart-line";
+      var name = document.createElement("span");
+      name.className = "cart-name";
+      name.textContent = item.name;
+      var qty = document.createElement("input");
+      qty.type = "number"; qty.min = "1"; qty.max = String(QTY_MAX);
+      qty.value = String(line.qty);
+      qty.setAttribute("aria-label", item.name + " 数量");
+      qty.addEventListener("change", function () {
+        var v = parseInt(qty.value, 10);
+        if (!v || v < 1) v = 1;
+        if (v > QTY_MAX) v = QTY_MAX;
+        line.qty = v; persistCart(); renderCart();
+      });
+      var price = document.createElement("span");
+      price.className = "cart-price";
+      price.textContent = item.price + " " + item.currency;
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "linklike"; del.textContent = "删除";
+      del.addEventListener("click", function () {
+        cart = cart.filter(function (l) { return l !== line; });
+        persistCart(); renderCart();
+      });
+      li.appendChild(name); li.appendChild(qty); li.appendChild(price); li.appendChild(del);
+      cartList.appendChild(li);
+    });
+    if (cartEmpty) cartEmpty.hidden = cart.length !== 0;
+    if (cartClear) cartClear.hidden = cart.length === 0;
+  }
+  function addToCart(id) {
+    if (!catalog[id]) return;
+    var hit = cart.filter(function (l) { return l.productId === id; })[0];
+    if (hit) { hit.qty = Math.min(QTY_MAX, hit.qty + 1); }
+    else { cart.push({ productId: id, qty: 1 }); }
+    persistCart(); renderCart();
+  }
+  [].slice.call(document.querySelectorAll("[data-add]")).forEach(function (btn) {
+    btn.addEventListener("click", function () { addToCart(btn.getAttribute("data-add")); });
+  });
+  if (cartClear) cartClear.addEventListener("click", function () {
+    cart = []; persistCart(); renderCart();
+  });
+
+  // ---- 最近订单（只存单号与时间，按店隔离靠 storeKey）----
+  var RECENT_MAX = 5;
+  var recent = readStore("orders");
+  if (!Array.isArray(recent)) recent = [];
+  recent = recent.filter(function (r) {
+    return r && REF_RE.test(String(r.order_ref || ""));
+  }).slice(0, RECENT_MAX);
+  var recentSection = $("recent-section"), recentList = $("recent-list");
+  function renderRecent() {
+    if (!recentList || !recentSection) return;
+    recentList.textContent = "";
+    recent.forEach(function (r) {
+      var li = document.createElement("li");
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "linklike";
+      btn.textContent = r.order_ref;
+      btn.addEventListener("click", function () { queryOrder(r.order_ref); });
+      li.appendChild(btn);
+      recentList.appendChild(li);
+    });
+    recentSection.hidden = recent.length === 0;
+  }
+  function rememberOrder(ref) {
+    recent = [{ order_ref: ref, at: new Date().toISOString() }].concat(
+      recent.filter(function (r) { return r.order_ref !== ref; })).slice(0, RECENT_MAX);
+    writeStore("orders", recent); renderRecent();
+  }
+  var recentClear = $("recent-clear");
+  if (recentClear) recentClear.addEventListener("click", function () {
+    recent = []; writeStore("orders", recent); renderRecent();
+  });
+
+  // ---- 查单（含深链）----
+  function queryOrder(ref) {
+    var input = $("status-ref"), out = $("status-result");
+    if (!input || !out) return;
+    input.value = ref;
+    if (!REF_RE.test(ref)) { out.className = "err"; out.textContent = "订单号格式不正确。"; return; }
+    if (!API || !tenant) { out.className = "err"; out.textContent = "本页未配置店面接口地址。"; return; }
+    out.className = ""; out.textContent = "查询中…";
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders/" + encodeURIComponent(ref))
+      .then(function (res) { return res.json().then(function (b) { return [res, b]; }); })
+      .then(function (pair) {
+        var res = pair[0], body = pair[1];
+        if (!res.ok || !body.ok) {
+          var err = (body && body.error) || {};
+          out.className = "err"; out.textContent = "未找到：" + (err.message || res.status);
+          return;
+        }
+        var d = body.data;
+        out.className = "ok";
+        out.textContent = "订单 " + d.order_ref + "：" +
+          (d.payment_state === "received" ? "已到账" : "待付款") +
+          (d.status === "confirmed" ? "，已确认履约" : "，待商家确认") +
+          "；金额 " + d.amount_total + " " + d.currency;
+      })
+      .catch(function (e) {
+        out.className = "err"; out.textContent = "网络错误：" + (e && e.message ? e.message : e);
+      });
+  }
+  var statusForm = $("status-form");
+  if (statusForm) statusForm.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    queryOrder(($("status-ref").value || "").trim());
+  });
+
+  // ---- 下单（购物车多行优先；空车时单行直填）----
+  var orderForm = $("order-form"), orderOut = $("order-result");
+  var copyBtn = $("copy-link"), lastRef = "";
+  function orderLines() {
+    if (cart.length) return cart.map(function (l) { return { productId: l.productId, qty: l.qty }; });
+    var code = (($("line-code") || {}).value || "").trim();
+    var qty = parseInt((($("line-qty") || {}).value || "0"), 10);
+    if (!code || !catalog[code] || !qty || qty < 1 || qty > QTY_MAX) return null;
+    return [{ productId: code, qty: qty }];
+  }
+  if (orderForm) orderForm.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var lines = orderLines();
+    if (!lines) {
+      orderOut.className = "err";
+      orderOut.textContent = "购物车为空，且单行直填的商品编码无效——请先加入商品。";
+      return;
+    }
+    if (!API || !tenant) {
+      orderOut.className = "err"; orderOut.textContent = "本页未配置店面接口地址，无法提交订单。";
+      return;
+    }
+    var submit = $("order-submit");
+    submit.disabled = true; orderOut.className = ""; orderOut.textContent = "提交中…";
+    var idem = "web-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": idem },
+      body: JSON.stringify({
+        lines: lines,
+        shipTo: {
+          name: (($("ship-name") || {}).value || "").trim(),
+          phone: (($("ship-phone") || {}).value || "").trim(),
+          address: (($("ship-address") || {}).value || "").trim()
+        }
+      })
+    }).then(function (res) {
+      return res.json().then(function (b) { return [res, b]; });
+    }).then(function (pair) {
+      var res = pair[0], body = pair[1];
       if (!res.ok || !body.ok) {
         var err = (body && body.error) || {};
-        out.className = "err"; out.textContent = "未找到：" + (err.message || res.status);
+        orderOut.className = "err";
+        orderOut.textContent = "下单未成功：" + (err.message || res.status) +
+          (err.detail && err.detail.missing ? "（缺 " + err.detail.missing + "）" : "");
         return;
       }
       var d = body.data;
-      out.className = "ok";
-      out.textContent = "订单 " + d.order_ref + "：" + (d.payment_state === "received" ? "已到账" : "待付款") +
-        (d.status === "confirmed" ? "，已确认履约" : "，待商家确认") +
-        "；金额 " + d.amount_total + " " + d.currency;
-    } catch (e) {
-      out.className = "err"; out.textContent = "网络错误：" + (e && e.message ? e.message : e);
-    } finally { submit.disabled = false; }
+      lastRef = d.order_ref;
+      cart = []; persistCart(); renderCart(); rememberOrder(d.order_ref);
+      ["ship-name", "ship-phone", "ship-address", "line-code"].forEach(function (id) {
+        var el = $(id); if (el) el.value = "";
+      });
+      orderOut.className = "ok";
+      orderOut.textContent = "已受理。订单号 " + d.order_ref + "，金额 " + d.amount_total + " " +
+        d.currency + "。当前状态：待付款——付款方式见下方「付款」，付款后凭单号在「查询订单」查看到账。";
+      if (copyBtn) copyBtn.hidden = false;
+      if (window.history && history.replaceState) {
+        history.replaceState(null, "", "?order=" + encodeURIComponent(d.order_ref));
+      }
+    }).catch(function (e) {
+      orderOut.className = "err"; orderOut.textContent = "网络错误：" + (e && e.message ? e.message : e);
+    }).finally(function () {
+      if (submit) submit.disabled = false;
+    });
   });
+  if (copyBtn) copyBtn.addEventListener("click", function () {
+    var link = location.origin + location.pathname + "?order=" + encodeURIComponent(lastRef);
+    var done = function () { copyBtn.textContent = "已复制查单链接"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { window.prompt("复制查单链接", link); });
+    } else { window.prompt("复制查单链接", link); }
+  });
+
+  // ---- 主题运行时跟随（只跟随装修与店名，不跟随商品）----
+  var PRESETS = { "wholesale": 1, "corner-shop": 1, "market": 1 };
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  var FONTS = {
+    serif: '"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif',
+    sans: 'system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
+  };
+  var DENS = { comfortable: { gap: "22px", pad: "16px 18px 20px" },
+               compact: { gap: "14px", pad: "14px 14px 16px" } };
+  function validTheme(t) {
+    return t && PRESETS[t.preset] && t.tokens &&
+      HEX.test(t.tokens.paper || "") && HEX.test(t.tokens.ink || "") &&
+      HEX.test(t.tokens.accent || "") && FONTS[t.tokens.font] && DENS[t.tokens.density];
+  }
+  function sameTheme(t) {
+    var cs = getComputedStyle(document.documentElement);
+    return document.body.className === "preset-" + t.preset &&
+      cs.getPropertyValue("--paper").trim().toLowerCase() === t.tokens.paper.toLowerCase() &&
+      cs.getPropertyValue("--accent").trim().toLowerCase() === t.tokens.accent.toLowerCase();
+  }
+  function applyTheme(t) {
+    if (!validTheme(t) || sameTheme(t)) return;
+    var root = document.documentElement.style;
+    root.setProperty("--paper", t.tokens.paper);
+    root.setProperty("--ink", t.tokens.ink);
+    root.setProperty("--accent", t.tokens.accent);
+    root.setProperty("--font-body", FONTS[t.tokens.font]);
+    root.setProperty("--gap", DENS[t.tokens.density].gap);
+    root.setProperty("--pad", DENS[t.tokens.density].pad);
+    document.body.className = "preset-" + t.preset;
+  }
+  if (API && tenant) {
+    var ctrl = "AbortController" in window ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/storefront-profile",
+          ctrl ? { signal: ctrl.signal } : undefined)
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (timer) clearTimeout(timer);
+        var d = (body && body.data) || {};
+        if (d.shop_title) {
+          var h1 = document.querySelector("header h1");
+          if (h1 && h1.textContent !== d.shop_title) h1.textContent = d.shop_title;
+          document.title = d.shop_title;
+        }
+        if (d.theme) applyTheme(d.theme);
+      })
+      .catch(function () { if (timer) clearTimeout(timer); });
+  }
+
+  // ---- 深链：?order=SO-... ----
+  var params = new URLSearchParams(location.search);
+  var deepRef = (params.get("order") || "").trim();
+  if (REF_RE.test(deepRef)) queryOrder(deepRef);
+
+  renderCart(); renderRecent(); applyFilter();
 })();
 </script>
 """
@@ -342,40 +667,32 @@ def render(snapshot: dict) -> str:
         body.append('<div class="empty"><strong>暂无在售商品</strong>'
                     f'<span>{_esc(reason or "该渠道当前没有已上架且有零售价的商品")}</span></div>')
     else:
-        body.append('<div class="grid">')
-        for p in products:
-            img = (p.get("images") or [None])[0]
-            code = _esc(p.get("productId"))
-            body.append(f'<article class="card" data-product="{code}">')
-            if img:
-                # 相对路径：私域/内网部署时绝对 URL 会失效（0.16 验收项之一）
-                body.append(f'<img src="{_esc(img)}" alt="{_esc(p.get("title"))}" loading="lazy">')
-            body.append(f'<div class="body"><h2>{_esc(p.get("title"))}</h2>'
-                        f'<span class="cat">{_esc(p.get("category"))}</span>'
-                        f'<div class="price">{_esc(p.get("unit_price"))}'
-                        f'<small>{_esc(p.get("currency"))}</small></div>'
-                        + (f'<button type="button" data-add="{code}">加入订单</button>'
-                           if api_base else '')
-                        + '</div>')
-            body.append("</article>")
-        body.append("</div>")
-        if api_base:
-            body.append(_order_form())
+        body.append(_products_section(products, api_base))
     if api_base:
+        body.append(_cart_section())
+        body.append(_order_form())
         body.append(_buyer_tools(snapshot.get("payment") or {}))
+        body.append(_page_script())
+    noscript_note = (
+        '<noscript><style>.js-only{display:none}</style>'
+        '<p class="note">本页需要启用脚本才能加入购物车、提交订单与查询订单；'
+        '当前仍可查看商品与价格。请开启脚本后重试。</p></noscript>')
 
     as_of_line = (f'<span class="sub">数据期 {_esc(as_of[:10])}</span>' if as_of else "")
+    skip_to = "#order-form" if api_base else "#product-grid"
     return "\n".join([
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<meta name="referrer" content="no-referrer">',
         f'<title>{_esc(title)}</title><style>{_css(theme)}</style></head>',
         f'<body class="preset-{_esc(theme["preset"])}" data-api="{_esc(api_base)}"'
-        f' data-tenant="{_esc(tenant)}"><a class="skip" href="#order-form">跳到下单</a>'
+        f' data-tenant="{_esc(tenant)}"><a class="skip" href="{skip_to}">跳到主内容</a>'
         '<div class="wrap">',
         '<header>',
         f'<h1>{_esc(title)}</h1>',
         f'<div class="sub">{_esc(note)}</div>{as_of_line}',
         '</header>',
+        noscript_note,
         *body,
         '<div class="note">'
         '本页是静态快照：商品与价格由店面 API 的公开读面导出，'
@@ -385,6 +702,7 @@ def render(snapshot: dict) -> str:
         degraded_line,
         '</div></body></html>',
     ]) + "\n"
+
 
 
 def main(argv: list[str] | None = None) -> int:

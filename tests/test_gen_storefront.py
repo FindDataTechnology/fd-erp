@@ -62,9 +62,12 @@ def test_order_form_never_embeds_order_or_buyer_data():
     注意区分「字段名」与「数据」：脚本里出现 `d.order_ref` 是读响应字段，正常；
     出现一个**具体的**订单号 / 手机号才是泄露。
     """
+    import re
     page = gs.render(_snap([_p()], api_base="https://api.example.com"))
-    for forbidden in ("SO-", "PMT-", "13800000000", "bank-ref"):
+    for forbidden in ("PMT-", "13800000000", "bank-ref"):
         assert forbidden not in page, forbidden
+    # 允许「订单号形状」出现在脚本里，但不得有具体单号
+    assert not re.search(r"SO-[0-9A-F]{10}", page)
 
 
 def test_empty_catalog_is_honest_not_placeholder():
@@ -192,3 +195,27 @@ def test_rejected_tokens_not_rendered():
     page = gs.render(snap)
     assert "url(x)" not in page
     assert "--paper:#f3ecd8" in page.replace(" ", "")
+
+
+def test_page_has_cart_filter_recent_and_deeplink():
+    page = gs.render(_snap([_p(), _p("SKU-2", "商品乙")], api_base="https://api.example.com"))
+    for marker in ('id="filter-bar"', 'id="product-grid"', 'id="cart-section"',
+                   'id="recent-section"', 'id="status-form"', 'id="copy-link"',
+                   'name="referrer"', "URLSearchParams", "storefront-profile"):
+        assert marker in page, marker
+    assert 'data-category="饮料"' in page       # 过滤/购物车依赖的数据属性
+    assert 'data-price=' in page
+
+
+def test_page_degrades_without_api_base():
+    page = gs.render(_snap([_p()]))
+    assert 'id="cart-section"' not in page      # 没接口就不给写入口
+    assert 'id="order-submit"' not in page
+    assert '<noscript>' in page
+    assert 'id="product-grid"' in page
+
+
+def test_theme_follow_script_whitelists_values():
+    page = gs.render(_snap([_p()], api_base="https://api.example.com"))
+    assert "PRESETS" in page and "HEX.test" in page
+    assert "setProperty(\"--paper\"" in page
