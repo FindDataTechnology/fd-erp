@@ -1,13 +1,65 @@
 {
   "schema": "erp-storefront-snapshot/v1",
-  "as_of": "2026-11-29T15:43:50+00:00",
+  "as_of": "2026-11-29T16:36:14+00:00",
   "tenant": "shop_example",
   "api_base": "https://erp.finddatatech.cloud/shop-api",
   "shop": {
     "title": "第二家店",
     "note": ""
   },
-  "available": false,
-  "products": [],
-  "reason": "店面读面返回 404：{\"ok\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"店面不存在\",\"hint\":\"对象不存在，属正常空结果；请核对标识后重试。\",\"detail\":{}},\"rows_returned\":0}"
+  "payment": {
+    "available": true,
+    "settlement": "offline_transfer",
+    "payee": "商家自有银行账户（到账后由商家后台人工确认）",
+    "note": "钱进商家自有账户；平台不经手资金",
+    "instructions": "请向上述收款账户转账，转账备注填写订单号；付款后凭订单号在店面查询到账状态。"
+  },
+  "profile": {
+    "available": true,
+    "shop_title": "第二家店",
+    "payment": {
+      "settlement": "offline_transfer",
+      "payee": "商家自有银行账户（到账后由商家后台人工确认）",
+      "note": "钱进商家自有账户；平台不经手资金",
+      "instructions": "请向上述收款账户转账，转账备注填写订单号；付款后凭订单号在店面查询到账状态。"
+    },
+    "theme": {
+      "preset": "wholesale",
+      "declared": true,
+      "tokens": {
+        "paper": "#f4efe3",
+        "ink": "#1f1a16",
+        "accent": "#8e2b24",
+        "font": "serif",
+        "density": "comfortable"
+      },
+      "rejected": [],
+      "errors": [],
+      "source": "env",
+      "declared_theme": null
+    }
+  },
+  "available": true,
+  "products": [
+    {
+      "productId": "SKU-SHOP-001",
+      "title": "矿泉水 550ml",
+      "category": "饮品",
+      "images": [],
+      "unit_price": "128",
+      "currency": "CNY",
+      "price_source": "retail/price-list/shop_example/v1"
+    },
+    {
+      "productId": "SKU-SHOP-002",
+      "title": "苏打水 380ml",
+      "category": "饮品",
+      "images": [],
+      "unit_price": "66",
+      "currency": "CNY",
+      "price_source": "retail/price-list/shop_example/v1"
+    }
+  ],
+  "channel": "retail-online",
+  "caliber_note": "只含零售渠道可见、已上架且有零售价的商品"
 }
