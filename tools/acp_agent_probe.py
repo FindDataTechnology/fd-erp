@@ -61,7 +61,10 @@ def probe(base: str, tenant: str, merchant_token: str,
         steps.append({"step": "1b-catalog", "ok": False,
                       "reason": "该店没有可售商品，无法建会话"})
         return {"ok": False, "steps": steps}
-    sessions = (disc.get("api_base_url") or f"{base}/shop/{tenant}/acp").rstrip("/")
+    # 发现文档是域级、默认店；按租户跑时用租户自己的基址（测试环境同一主机多店）。
+    disc_base = (disc.get("api_base_url") or "").rstrip("/")
+    sessions = (disc_base if f"/shop/{tenant}/" in disc_base
+                else f"{base}/shop-api/shop/{tenant}/acp")
     status, made = _req("POST", f"{sessions}/checkout_sessions",
                         {"line_items": [{"item_id": code, "quantity": 1}
                                         for code in items],
