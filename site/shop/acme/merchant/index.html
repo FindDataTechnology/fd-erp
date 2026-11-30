@@ -92,6 +92,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     <p><button type="button" class="ghost" id="batch-confirm">批量确认所选（仅已到账）</button>
        <button type="button" class="ghost" id="batch-cancel">批量取消所选（仅未付款）</button>
        <button type="button" class="ghost" id="export-csv">导出 CSV（当前筛选）</button>
+       <button type="button" class="ghost" id="export-all-csv">导出全部 CSV</button>
        <span class="hint" id="batch-result"></span></p>
     <table><thead><tr><th scope="col">选</th><th scope="col">订单号</th><th scope="col">日期</th>
       <th scope="col">金额</th><th scope="col">到账</th><th scope="col">履约</th></tr></thead>
@@ -867,16 +868,30 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       if (!b.ok) return;
       (b.data.reviews || []).slice(-50).reverse().forEach(function (r) {
         var tr = document.createElement("tr");
-        [r.product_code, "★" + r.rating, r.text || "", String(r.created_at).slice(0, 10)].forEach(function (v) {
+        [r.product_code, "★" + r.rating, r.text || "", String(r.created_at).slice(0, 10), r.status || "approved"].forEach(function (v) {
           var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
         });
-        var td = document.createElement("td"), btn = document.createElement("button");
-        btn.type = "button"; btn.className = "ghost"; btn.textContent = "删除";
-        btn.addEventListener("click", function () {
+        var td = document.createElement("td");
+        if ((r.status || "approved") !== "approved") {
+          var ok = document.createElement("button"); ok.type = "button"; ok.className = "ghost"; ok.textContent = "批准";
+          ok.addEventListener("click", function () {
+            api("/merchant/reviews/" + encodeURIComponent(r.id) + "/approve", { method: "POST" })
+              .then(function () { loadReviewsConsole(); });
+          });
+          td.appendChild(ok);
+          var no = document.createElement("button"); no.type = "button"; no.className = "ghost"; no.textContent = "驳回";
+          no.addEventListener("click", function () {
+            api("/merchant/reviews/" + encodeURIComponent(r.id) + "/reject", { method: "POST" })
+              .then(function () { loadReviewsConsole(); });
+          });
+          td.appendChild(no);
+        }
+        var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.textContent = "删除";
+        del.addEventListener("click", function () {
           api("/merchant/reviews/" + encodeURIComponent(r.id), { method: "DELETE" })
             .then(function () { loadReviewsConsole(); });
         });
-        td.appendChild(btn); tr.appendChild(td); tb.appendChild(tr);
+        td.appendChild(del); tr.appendChild(td); tb.appendChild(tr);
       });
     }).catch(function () {});
   }
@@ -926,6 +941,20 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     }).catch(function () {});
   }
 
+  function exportAllCsv() {
+    var headers = { "X-ERP-Merchant-Token": token, "X-ERP-Tenant": tenant };
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/merchant/orders.csv",
+          { headers: headers, credentials: "omit" })
+      .then(function (r) { return r.ok ? r.blob() : null; })
+      .then(function (blob) {
+        if (!blob) { msg("导出失败"); return; }
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "orders-" + tenant + ".csv";
+        a.click();
+      }).catch(function () { msg("导出失败"); });
+  }
+
   function exportCsv() {
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
@@ -972,6 +1001,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
   $("batch-confirm").addEventListener("click", batchConfirm);
   $("batch-cancel").addEventListener("click", batchCancel);
   $("export-csv").addEventListener("click", exportCsv);
+  $("export-all-csv").addEventListener("click", exportAllCsv);
   $("theme-reset").addEventListener("click", resetTheme);
   $("range-today").addEventListener("click", function () { setRange(0); });
   $("range-7d").addEventListener("click", function () { setRange(7); });
