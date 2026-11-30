@@ -832,6 +832,20 @@ def _page_script() -> str:
             ? "；已退款 " + d.refunded_total + " " + d.currency +
               (d.refund_state === "refunded" ? "（全额）" : "（部分）") : "");
         out.appendChild(head);
+        if (d.tracking_events && d.tracking_events.length) {
+          var ttl = document.createElement("p"); ttl.className = "hint";
+          ttl.textContent = "物流轨迹"; out.appendChild(ttl);
+          var tul = document.createElement("ul"); tul.className = "timeline";
+          d.tracking_events.forEach(function (ev) {
+            var li = document.createElement("li");
+            li.textContent = [ev.time, ev.status, ev.desc].filter(Boolean).join(" · ");
+            tul.appendChild(li);
+          });
+          out.appendChild(tul);
+        } else if (d.tracking_state === "unavailable") {
+          var tu = document.createElement("p"); tu.className = "hint";
+          tu.textContent = "物流轨迹暂不可得（稍后可再查）。"; out.appendChild(tu);
+        }
         if (d.shipment) {
           var ship = document.createElement("p");
           ship.className = "hint";
