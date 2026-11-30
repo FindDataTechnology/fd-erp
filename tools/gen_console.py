@@ -203,6 +203,12 @@ SCRIPT = r"""
         " / " + (d.status === "confirmed" ? "已确认履约" : "待确认") +
         "；金额 " + d.amount_total + " " + d.currency;
       $("pay-amount").value = d.amount_total;
+      var shipEl = $("det-shipment");
+      if (shipEl) {
+        shipEl.textContent = d.shipment
+          ? "物流：" + (d.shipment.carrier || "") + " · " + (d.shipment.tracking_no || "")
+          : (d.status === "confirmed" ? "物流：待发货" : "物流：确认后可发货");
+      }
       var lines = $("det-lines");
       lines.textContent = "";
       (d.lines || []).forEach(function (ln) {
@@ -226,7 +232,7 @@ SCRIPT = r"""
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -339,6 +345,51 @@ SCRIPT = r"""
             : ("已确认并移交履约：" + (body.data.handoff_ref || "")));
         loadOrders(); openOrder(current, null);
       }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { msg(""); err(String(e)); } });
+  }
+
+  function recordShipment() {
+    if (!current) return;
+    var carrier = ($("ship-carrier").value || "").trim();
+    var tracking = ($("ship-tracking").value || "").trim();
+    var out = $("ship-result");
+    if (!carrier || !tracking) { if (out) out.textContent = "需填承运商与运单号。"; return; }
+    api("/merchant/orders/" + encodeURIComponent(current) + "/shipment", {
+      method: "POST", body: { carrier: carrier, trackingNo: tracking }
+    }).then(function (pair) {
+      var body = pair[1];
+      if (out) out.textContent = body.ok
+        ? (body.data.duplicate ? "已登记过（幂等命中）。" : "已登记发货。")
+        : ((body.error && body.error.message) || "登记失败");
+      if (body.ok) { openOrder(current, null); }
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED" && out) out.textContent = String(e); });
+  }
+
+  // ---- 转化漏斗 ----
+  function loadFunnel() {
+    api("/merchant/analytics").then(function (pair) {
+      var body = pair[1];
+      var tb = $("funnel-body"), sum = $("funnel-summary");
+      if (!tb) return;
+      tb.textContent = "";
+      if (!body.ok) { if (sum) sum.textContent = "漏斗不可用：" + ((body.error && body.error.message) || ""); return; }
+      var f = body.data.funnel || {};
+      var labels = { page_view: "浏览", product_view: "商品查看",
+                     cart_add: "加入购物车", checkout_start: "开始结账" };
+      Object.keys(labels).forEach(function (k) {
+        var tr = document.createElement("tr");
+        var a = document.createElement("td"); a.textContent = labels[k];
+        var b = document.createElement("td"); b.className = "num";
+        b.textContent = String((f.counts || {})[k] || 0);
+        tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
+      });
+      var tr2 = document.createElement("tr");
+      var o1 = document.createElement("td"); o1.textContent = "下单";
+      var o2 = document.createElement("td"); o2.className = "num"; o2.textContent = String(f.order_count || 0);
+      tr2.appendChild(o1); tr2.appendChild(o2); tb.appendChild(tr2);
+      if (sum) sum.textContent = f.has_data
+        ? ("下单转化率（结账→浏览）：" + (f.conversion == null ? "—" : (f.conversion * 100).toFixed(1) + "%"))
+        : "今日暂无流量事件。";
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { var s = $("funnel-summary"); if (s) s.textContent = String(e); } });
   }
 
   function exportCsv() {
@@ -536,6 +587,7 @@ SCRIPT = r"""
   $("confirm-btn").addEventListener("click", confirmOrder);
   $("cancel-btn").addEventListener("click", cancelOrder);
   $("refund-btn").addEventListener("click", recordRefund);
+  $("ship-btn").addEventListener("click", recordShipment);
   $("ch-stage").addEventListener("click", stageChange);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); loadChanges(); } else { show(false); }
 })();
@@ -603,6 +655,14 @@ def render(tenant: str, api_base: str, title: str) -> str:
       <tbody id="orders-body"></tbody></table>
   </section>
 
+  <section class="card" id="funnel-card">
+    <h2>转化漏斗（今日）</h2>
+    <p class="hint">由真实浏览/加购/下单事件派生（匿名、无 cookie，仅短期会话去重）；无数据如实空，不虚构。</p>
+    <p class="hint" id="funnel-summary"></p>
+    <table><thead><tr><th scope="col">阶段</th><th scope="col">会话数</th></tr></thead>
+      <tbody id="funnel-body"></tbody></table>
+  </section>
+
   <section class="card" id="order-detail" hidden>
     <h2>订单 <span id="det-ref"></span>
       <button type="button" class="linklike" id="copy-ref">复制单号</button>
@@ -620,6 +680,13 @@ def render(tenant: str, api_base: str, title: str) -> str:
        <button type="button" class="ghost" id="confirm-btn">确认发货</button>
        <button type="button" class="ghost" id="cancel-btn">取消订单（仅未付款）</button>
        <button type="button" class="ghost" id="refund-btn">登记退款（线下已退）</button></p>
+    <p class="hint" id="det-shipment"></p>
+    <div class="row">
+      <div><label for="ship-carrier">承运商</label><input id="ship-carrier" placeholder="如 顺丰 / 中通"></div>
+      <div><label for="ship-tracking">运单号</label><input id="ship-tracking"></div>
+    </div>
+    <p><button type="button" class="ghost" id="ship-btn">登记发货</button>
+       <span class="hint" id="ship-result"></span></p>
   </section>
 
   <section class="card" id="changes-section" hidden>

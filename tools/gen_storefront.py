@@ -106,8 +106,23 @@ h1{{font-size:28px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}}
 gap:var(--gap);}}
 .card{{border:1px solid var(--rule);border-radius:3px;background:color-mix(in srgb,var(--paper) 55%,#fff);
 overflow:hidden;}}
-.card img{{width:100%;height:170px;object-fit:cover;display:block;
+.card .gallery .main{{width:100%;height:170px;object-fit:cover;display:block;
 background:color-mix(in srgb,var(--rule) 60%,var(--paper));}}
+.card .gallery .ph{{height:170px;background:color-mix(in srgb,var(--rule) 40%,var(--paper));
+display:flex;align-items:center;justify-content:center;}}
+.card .gallery .ph::after{{content:"暂无图片";color:var(--ink3);font-size:13px;}}
+.card .thumbs{{display:flex;gap:6px;padding:6px;overflow-x:auto;}}
+.card .thumb{{margin:0;width:44px;height:44px;padding:0;border:1px solid var(--rule);
+border-radius:2px;background:none;cursor:pointer;flex:0 0 auto;}}
+.card .thumb img{{width:100%;height:100%;object-fit:cover;display:block;border:0;}}
+.card .desc{{margin:8px 0 0;color:var(--ink2);font-size:13px;line-height:1.5;}}
+.card table.specs{{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;}}
+.card table.specs th{{text-align:left;color:var(--ink3);font-weight:400;padding:3px 8px 3px 0;
+white-space:nowrap;vertical-align:top;}}
+.card table.specs td{{color:var(--ink2);padding:3px 0;}}
+.card .variants{{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}}
+.card .vchip{{font-size:12px;padding:3px 8px;border:1px solid var(--rule);border-radius:999px;
+color:var(--ink2);}}
 .card .body{{padding:var(--pad);}}
 .card h2{{font-size:16px;font-weight:600;margin:0 0 4px;}}
 .card .cat{{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}}
@@ -215,18 +230,45 @@ def _products_section(products: list[dict], api_base: str) -> str:
         '<div class="grid" id="product-grid">',
     ]
     for p in products:
-        img = (p.get("images") or [None])[0]
+        images = [str(u) for u in (p.get("images") or []) if u]
         code = _esc(p.get("productId"))
         out.append(
             f'<article class="card" data-product="{code}" '
             f'data-name="{_esc(p.get("title"))}" data-category="{_esc(p.get("category"))}" '
             f'data-price="{_esc(p.get("unit_price"))}" '
             f'data-currency="{_esc(p.get("currency"))}">')
-        if img:
-            out.append(f'<img src="{_esc(img)}" alt="{_esc(p.get("title"))}" loading="lazy">')
+        # 相册：主图 + 缩略图；无图用占位块（不破图、不破版）
+        if images:
+            thumbs = "".join(
+                f'<button type="button" class="thumb" data-src="{_esc(u)}" '
+                f'aria-label="查看第 {i + 1} 张图">'
+                f'<img src="{_esc(u)}" alt="" loading="lazy"></button>'
+                for i, u in enumerate(images[:6]))
+            out.append('<div class="gallery">'
+                       f'<img class="main" src="{_esc(images[0])}" '
+                       f'alt="{_esc(p.get("title"))}" loading="lazy">'
+                       + (f'<div class="thumbs">{thumbs}</div>' if len(images) > 1 else "")
+                       + '</div>')
+        else:
+            out.append('<div class="gallery"><div class="ph" aria-hidden="true"></div></div>')
+        desc = str(p.get("description") or "").strip()
+        specs = p.get("specs") or {}
+        variants = p.get("variants") or []
         out.append(f'<div class="body"><h2>{_esc(p.get("title"))}</h2>'
-                   f'<span class="cat">{_esc(p.get("category"))}</span>'
-                   f'<div class="price">{_esc(p.get("unit_price"))}'
+                   f'<span class="cat">{_esc(p.get("category"))}</span>')
+        if desc:
+            out.append(f'<p class="desc">{_esc(desc)}</p>')
+        if isinstance(specs, dict) and specs:
+            rows = "".join(f'<tr><th scope="row">{_esc(k)}</th>'
+                           f'<td>{_esc(v)}</td></tr>' for k, v in specs.items())
+            out.append(f'<table class="specs"><tbody>{rows}</tbody></table>')
+        if variants:
+            chips = "".join(
+                f'<span class="vchip">{_esc(v.get("label"))}'
+                + (f' · {_esc(v.get("price"))}' if v.get("price") else "")
+                + '</span>' for v in variants if isinstance(v, dict))
+            out.append(f'<div class="variants" aria-label="可选规格">{chips}</div>')
+        out.append(f'<div class="price">{_esc(p.get("unit_price"))}'
                    f'<small>{_esc(p.get("currency"))}</small></div>'
                    + (f'<button type="button" data-add="{code}">加入</button>'
                       if api_base else '')
@@ -286,7 +328,10 @@ def _buyer_tools(payment: dict) -> str:
     if payment.get("available"):
         pay = (f'<p>收款方式：{_esc(payment.get("settlement"))}</p>'
                f'<p>收款去向：{_esc(payment.get("payee"))}</p>'
-               f'<p class="hint">{_esc(payment.get("instructions") or "")}</p>')
+               + (f'<p class="payqr"><img src="{_esc(payment.get("qr_url"))}" '
+                  f'alt="收款码" width="180" height="180" loading="lazy"></p>'
+                  if payment.get("qr_url") else "")
+               + f'<p class="hint">{_esc(payment.get("instructions") or "")}</p>')
     else:
         pay = ('<p class="hint">本店尚未声明收款方式，暂无法付款：'
                f'{_esc(payment.get("reason") or "未声明")}</p>')
@@ -326,6 +371,27 @@ def _page_script() -> str:
   var $ = function (id) { return document.getElementById(id); };
   var REF_RE = /^SO-[0-9A-F]{10}$/;
   var QTY_MAX = 999;
+
+  // ---- 转化事件（无 cookie：仅短期随机会话号，用于漏斗去重）----
+  function newSession() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+  var SESSION = newSession();
+  function track(kind, extra) {
+    if (!API || !tenant) return;
+    try {
+      var body = { kind: kind, session: SESSION };
+      if (extra && extra.productId) body.productId = extra.productId;
+      if (extra && extra.orderRef) body.orderRef = extra.orderRef;
+      fetch(API + "/shop/" + encodeURIComponent(tenant) + "/events", {
+        method: "POST", keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body)
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  track("page_view");
 
   function storeKey(kind) { return "shop:" + tenant + ":" + kind + ":v1"; }
   function readStore(kind) {
@@ -448,7 +514,23 @@ def _page_script() -> str:
     if (hit) { hit.qty = Math.min(QTY_MAX, hit.qty + 1); }
     else { cart.push({ productId: id, qty: 1 }); }
     persistCart(); renderCart();
+    track("cart_add", { productId: id });
   }
+  // 相册缩略图：点缩略图换主图（纯前端，无网络）
+  [].slice.call(document.querySelectorAll(".card .thumbs")).forEach(function (box) {
+    var main = box.closest(".gallery").querySelector(".main");
+    [].slice.call(box.querySelectorAll(".thumb")).forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (main) main.src = b.getAttribute("data-src");
+      });
+    });
+  });
+  // 商品查看：点卡片即记一次（无 cookie，仅本会话）
+  [].slice.call(document.querySelectorAll("#product-grid .card")).forEach(function (c) {
+    c.addEventListener("click", function () {
+      track("product_view", { productId: c.dataset.product });
+    });
+  });
   [].slice.call(document.querySelectorAll("[data-add]")).forEach(function (btn) {
     btn.addEventListener("click", function () { addToCart(btn.getAttribute("data-add")); });
   });
@@ -538,6 +620,18 @@ def _page_script() -> str:
           (d.refunded_total && d.refunded_total !== "0"
             ? "；已退款 " + d.refunded_total + " " + d.currency : "");
         out.appendChild(head);
+        if (d.shipment) {
+          var ship = document.createElement("p");
+          ship.className = "hint";
+          ship.textContent = "物流：" + (d.shipment.carrier || "承运商") + " · 运单号 " +
+            (d.shipment.tracking_no || "") +
+            (d.shipment.shipped_at ? "（" + String(d.shipment.shipped_at).slice(0, 10) + " 发出）" : "");
+          out.appendChild(ship);
+        } else if (d.status === "confirmed") {
+          var pend = document.createElement("p");
+          pend.className = "hint"; pend.textContent = "物流：待发货";
+          out.appendChild(pend);
+        }
         if (d.lines && d.lines.length) {
           var table = document.createElement("table");
           table.className = "olines";
@@ -593,6 +687,7 @@ def _page_script() -> str:
       orderOut.className = "err"; orderOut.textContent = "本页未配置店面接口地址，无法提交订单。";
       return;
     }
+    track("checkout_start");
     var submit = $("order-submit");
     submit.disabled = true; orderOut.className = ""; orderOut.textContent = "提交中…";
     var idem = "web-" + Date.now() + "-" + Math.random().toString(36).slice(2);
@@ -601,6 +696,7 @@ def _page_script() -> str:
       headers: { "content-type": "application/json", "idempotency-key": idem },
       body: JSON.stringify({
         lines: lines,
+        session: SESSION,
         shipTo: {
           name: (($("ship-name") || {}).value || "").trim(),
           phone: (($("ship-phone") || {}).value || "").trim(),
@@ -761,6 +857,18 @@ def render(snapshot: dict) -> str:
     desc = (f"{title} · {len(products)} 件在售商品" if products else f"{title} · 暂无在售商品")
     if as_of:
         desc += f"（数据期 {as_of[:10]}）"
+    # 分享图：取首个有图商品的主图；相对路径按 api_base 的 origin 绝对化（og 要绝对 URL）。
+    og_image = ""
+    for p in products:
+        imgs = p.get("images") or []
+        if imgs:
+            og_image = str(imgs[0])
+            break
+    if og_image.startswith("/") and api_base:
+        from urllib.parse import urlsplit
+        parts = urlsplit(api_base)
+        if parts.scheme and parts.netloc:
+            og_image = f"{parts.scheme}://{parts.netloc}{og_image}"
     return "\n".join([
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -768,6 +876,7 @@ def render(snapshot: dict) -> str:
         f'<meta name="description" content="{_esc(desc)}">',
         f'<meta property="og:title" content="{_esc(title)}">',
         f'<meta property="og:description" content="{_esc(desc)}">',
+        *([f'<meta property="og:image" content="{_esc(og_image)}">'] if og_image else []),
         '<link rel="alternate" type="application/json" href="/.well-known/acp.json">',
         f'<title>{_esc(title)}</title><style>{_css(theme)}</style></head>',
         f'<body class="preset-{_esc(theme["preset"])}" data-api="{_esc(api_base)}"'
