@@ -146,6 +146,7 @@ background:color-mix(in srgb,var(--rule) 50%,var(--paper));}}
 .gallery .thumb{{width:56px;height:56px;padding:0;border:1px solid var(--rule);
 background:none;cursor:pointer;flex:0 0 auto;}}
 .gallery .thumb img{{width:100%;height:100%;object-fit:cover;display:block;}}
+.crumb{{margin:10px 0;font-size:13px;color:var(--ink3);}}
 .pdetail{{margin-top:20px;}} .pdetail h2{{font-size:22px;}}
 .stock{{font-size:13px;color:var(--ink3);margin-top:6px;}}
 .announce{{margin:10px 0;padding:8px 12px;background:color-mix(in srgb,var(--accent) 10%,var(--paper));border-left:3px solid var(--accent);font-size:14px;}}
@@ -889,6 +890,10 @@ def _page_script() -> str:
           });
           out.appendChild(cb);
         }
+        var printBtn = document.createElement("button");
+        printBtn.type = "button"; printBtn.className = "ghost"; printBtn.textContent = "打印";
+        printBtn.addEventListener("click", function () { window.print(); });
+        out.appendChild(printBtn);
         if (d.lines && d.lines.length) {
           var table = document.createElement("table");
           table.className = "olines";
@@ -1491,6 +1496,7 @@ def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
                      f'{_esc(p.get("currency"))}</span></a></li>')
         ld_items.append({"@type": "ListItem", "position": i,
                          "item": {"@type": "Product", "name": p.get("title"),
+                                  **(({"url": f"{site_base}/shop/{tenant}/p/{p.get('productId')}/"}) if site_base else {}),
                                   "offers": {"@type": "Offer",
                                              "price": str(p.get("unit_price")),
                                              "priceCurrency": p.get("currency") or "CNY",
@@ -1509,7 +1515,7 @@ def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
         f' data-tenant="{_esc(tenant)}"><div class="wrap">',
         f'<header><h1><a href="/shop/{_esc(tenant)}/">{_esc(title)}</a></h1>'
         f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
-        f'<h2>{ctitle}</h2>',
+        f'<h2>{ctitle}（{len(products)} 件）</h2>',
         f'<ul class="related-grid">{"".join(cards)}</ul>',
         '<div class="note">类目页为静态快照；价格与库存在单品页/店铺页加载时自更新。</div>',
         '</div></body></html>',
@@ -1933,6 +1939,10 @@ def render_product(snapshot: dict, p: dict) -> str:
         f' data-tenant="{_esc(tenant)}" data-product="{code}"><div class="wrap">',
         f'<header><h1><a href="/shop/{_esc(tenant)}/">{_esc(title)}</a></h1>'
         f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
+        ('<div class="crumb"><a href="/shop/' + _esc(tenant) + '/">店铺</a> / '
+         + (f'<a href="/shop/{_esc(tenant)}/c/{_cat_slug(p.get("category"))}/">{_esc(p.get("category"))}</a> / '
+            if str(p.get("category") or "").strip() else "")
+         + ptitle + '</div>'),
         gallery,
         '<div class="promo-hint" id="pv-promos" hidden></div>',
         '<div class="announce" id="pv-announce" hidden></div>',
