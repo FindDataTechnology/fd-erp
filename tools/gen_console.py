@@ -235,7 +235,7 @@ SCRIPT = r"""
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos(); loadReviewsConsole(); loadShopCtl();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos(); loadReviewsConsole(); loadShopCtl(); loadReports();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -677,6 +677,34 @@ SCRIPT = r"""
     });
   }
 
+  // ---- 经营报表 ----
+  function loadReports() {
+    api("/merchant/reports").then(function (pair) {
+      var b = pair[1]; if (!b.ok) return;
+      var top = $("rep-top"), low = $("rep-low");
+      if (top) {
+        top.textContent = "";
+        (b.data.top_products || []).forEach(function (r) {
+          var tr = document.createElement("tr");
+          [r.product, String(r.qty), String(Math.round(r.revenue * 100) / 100)].forEach(function (v) {
+            var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+          });
+          top.appendChild(tr);
+        });
+      }
+      if (low) {
+        low.textContent = "";
+        (b.data.low_stock || []).forEach(function (r) {
+          var tr = document.createElement("tr");
+          [r.code, String(r.qty)].forEach(function (v) {
+            var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+          });
+          low.appendChild(tr);
+        });
+      }
+    }).catch(function () {});
+  }
+
   function exportCsv() {
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
@@ -1041,6 +1069,18 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <p><label style="display:inline"><input type="checkbox" id="sc-open"> 营业中（可接单）</label></p>
     <label for="sc-ann">公告（可空）</label><textarea id="sc-ann" rows="2" maxlength="500"></textarea>
     <p><button type="button" id="sc-save">保存</button> <span class="hint" id="sc-msg"></span></p>
+  </section>
+
+  <section class="card" id="reports-card">
+    <h2>经营报表（近 30 天）</h2>
+    <div class="row">
+      <div><h3>热销商品</h3>
+        <table><thead><tr><th scope="col">商品</th><th scope="col">数量</th>
+          <th scope="col">金额</th></tr></thead><tbody id="rep-top"></tbody></table></div>
+      <div><h3>低库存（≤5）</h3>
+        <table><thead><tr><th scope="col">商品/变体</th>
+          <th scope="col">可售</th></tr></thead><tbody id="rep-low"></tbody></table></div>
+    </div>
   </section>
 
   <section class="card" id="order-detail" hidden>

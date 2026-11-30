@@ -133,6 +133,10 @@ white-space:nowrap;vertical-align:top;}}
 border:1px solid var(--rule);border-radius:999px;background:none;color:var(--ink2);cursor:pointer;}}
 .card .variants .vchip.is-sel{{border-color:var(--accent);color:var(--accent);}}
 .card .rating{{display:block;font-size:12px;color:var(--accent);margin-top:2px;}}
+.card .fav{{margin-top:6px;width:auto;padding:4px 10px;background:none;color:var(--ink2);border:1px solid var(--rule);font-size:12px;}}
+.pdetail .fav{{margin:8px 0;padding:4px 10px;border:1px solid var(--rule);background:none;border-radius:2px;cursor:pointer;font-size:13px;}}
+.pdetail .fav.on{{color:var(--accent);border-color:var(--accent);}}
+.card .fav.on{{color:var(--accent);border-color:var(--accent);}}
 .card .stock{{display:block;font-size:12px;color:var(--ink3);margin-top:4px;}}
 .gallery .main{{width:100%;max-height:420px;object-fit:contain;display:block;
 background:color-mix(in srgb,var(--rule) 50%,var(--paper));}}
@@ -261,13 +265,16 @@ def _products_section(products: list[dict], api_base: str) -> str:
         '<input id="filter-q" type="search" placeholder="搜索商品名或类目" '
         'autocomplete="off">',
         '<div class="chips"><button type="button" class="chip is-on" '
-        'data-cat="">全部</button>' + "".join(chips) + "</div>",
+        'data-cat="">全部</button>'
+        '<button type="button" class="chip" id="fav-filter">我的收藏</button>'
+        + "".join(chips) + "</div>",
         '<label class="sr-only" for="sort-select">排序</label>',
         '<select id="sort-select" aria-label="排序">'
         '<option value="">默认顺序</option>'
         '<option value="price_asc">价格从低到高</option>'
         '<option value="price_desc">价格从高到低</option>'
-        '<option value="title">按名称</option></select>',
+        '<option value="title">按名称</option>'
+        '<option value="sales">销量优先</option></select>',
         "</div>",
         '<div class="grid" id="product-grid">',
     ]
@@ -325,6 +332,7 @@ def _products_section(products: list[dict], api_base: str) -> str:
                    + (f'<button type="button" data-add="{code}"'
                       + (' disabled>售罄</button>' if pstock == 0 else '>加入</button>')
                       if api_base else '')
+                   + f'<button type="button" class="fav" data-fav="{code}">收藏</button>'
                    + '</div>')
         out.append("</article>")
     out.append("</div>")
@@ -480,6 +488,31 @@ def _page_script() -> str:
     });
     catalog[c.dataset.product] = base;
   });
+  // ---- 收藏（本机，不涉及账号）----
+  var favs = readStore("favs");
+  if (!Array.isArray(favs)) favs = [];
+  var favOnly = false;
+  function isFav(id) { return favs.indexOf(id) !== -1; }
+  function syncFavButtons() {
+    [].slice.call(document.querySelectorAll("[data-fav]")).forEach(function (b) {
+      var on = isFav(b.getAttribute("data-fav"));
+      b.classList.toggle("on", on);
+      b.textContent = on ? "已收藏" : "收藏";
+    });
+  }
+  [].slice.call(document.querySelectorAll("[data-fav]")).forEach(function (b) {
+    b.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      var id = b.getAttribute("data-fav");
+      var i = favs.indexOf(id);
+      if (i === -1) favs.push(id); else favs.splice(i, 1);
+      writeStore("favs", favs); syncFavButtons(); applyFilter();
+    });
+  });
+  var favChip = $("fav-filter");
+  if (favChip) favChip.addEventListener("click", function () {
+    favOnly = !favOnly; favChip.classList.toggle("is-on", favOnly); applyFilter();
+  });
   var selectedVariant = {};   // productId → variantId（无则基础款）
   function lineKey(id, vid) { return vid ? id + "::" + vid : id; }
   function linePrice(id, vid) {
@@ -504,8 +537,9 @@ def _page_script() -> str:
     var shown = 0;
     cards.forEach(function (c) {
       var okCat = !activeCat || c.dataset.category === activeCat;
+      var okFav = !favOnly || isFav(c.dataset.product);
       var hay = ((c.dataset.name || "") + " " + (c.dataset.category || "")).toLowerCase();
-      var ok = okCat && (!needle || hay.indexOf(needle) !== -1);
+      var ok = okCat && okFav && (!needle || hay.indexOf(needle) !== -1);
       c.hidden = !ok;
       if (ok) shown += 1;
     });
@@ -1124,7 +1158,7 @@ def _page_script() -> str:
       .catch(function () { markStale(); });
   }
 
-  renderCart(); renderRecent(); applyFilter(); liveRefresh();
+  renderCart(); renderRecent(); applyFilter(); syncFavButtons(); liveRefresh();
 })();
 </script>
 """
@@ -1543,6 +1577,17 @@ def render_product(snapshot: dict, p: dict) -> str:
         if (d.open === false) { var f2 = $("pv-form"); if (f2) f2.innerHTML = "<strong>本店暂停接单</strong>"; }
       }).catch(function () {});
   }
+  var fk = "shop:" + tenant + ":favs:v1";
+  function rf() { try { var v = JSON.parse(localStorage.getItem(fk)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function sf() { var b = $("pv-fav"); if (!b) return; var on = rf().indexOf(code) !== -1; b.classList.toggle("on", on); b.textContent = on ? "已收藏" : "收藏"; }
+  var fb = $("pv-fav");
+  if (fb) fb.addEventListener("click", function () {
+    var a = rf(); var i = a.indexOf(code);
+    if (i === -1) a.push(code); else a.splice(i, 1);
+    try { localStorage.setItem(fk, JSON.stringify(a)); } catch (e) {}
+    sf();
+  });
+  sf();
   loadPromos(); loadReviews(); loadShop();
 })();
 </script>"""
@@ -1580,6 +1625,7 @@ def render_product(snapshot: dict, p: dict) -> str:
         '<div class="promo-hint" id="pv-promos" hidden></div>',
         '<div class="announce" id="pv-announce" hidden></div>',
         f'<section class="pdetail"><h2>{ptitle}</h2>',
+        f'<button type="button" class="fav" id="pv-fav" data-fav="{code}">收藏</button>',
         (f'<span class="rating" id="pv-rating">{p["rating"]["avg"]}' 
          f'（{p["rating"]["count"]} 条评价）</span>' if (p.get('rating') or {}).get('count') else ''),
         (f'<div class="desc">{desc_html}</div>' if desc_html else ""),
