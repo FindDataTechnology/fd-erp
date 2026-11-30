@@ -66,7 +66,8 @@ background:none;cursor:pointer;flex:0 0 auto;}
 .reviews{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}
 .review{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}
 .review .rev-h{margin:0 0 2px;color:var(--accent);}
-.reviews textarea{width:100%;}
+.reviews textarea,.reviews input{width:100%;}
+.review .rev-img{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}
 .related{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}
 .related h2{font-size:17px;margin:0 0 10px;}
 .related ul{list-style:none;margin:0;padding:0;display:grid;
@@ -185,7 +186,7 @@ body.preset-market .cat{text-transform:uppercase;}
 </article>
 <article class="card" data-product="SKU-SHOP-002" data-sellable="1" data-name="苏打水 380ml" data-category="饮品" data-price="66" data-currency="CNY">
 <div class="gallery"><div class="ph" aria-hidden="true"></div></div>
-<div class="body"><h2><a href="p/SKU-SHOP-002/">苏打水 380ml</a></h2><span class="cat">饮品</span><span class="rating">★ 4.0（1）</span>
+<div class="body"><h2><a href="p/SKU-SHOP-002/">苏打水 380ml</a></h2><span class="cat">饮品</span><span class="rating">★ 4.5（2）</span>
 <div class="price">66<small>CNY</small></div><button type="button" data-add="SKU-SHOP-002">加入</button><button type="button" class="fav" data-fav="SKU-SHOP-002">收藏</button></div>
 </article>
 </div>
@@ -605,9 +606,10 @@ body.preset-market .cat{text-transform:uppercase;}
           pend.className = "hint"; pend.textContent = "物流：待发货";
           out.appendChild(pend);
         }
-        if (d.return_state === "requested") {
+        if (d.return_state === "requested" || d.return_state === "approved" || d.return_state === "rejected") {
           var rr = document.createElement("p"); rr.className = "hint";
-          rr.textContent = "退货申请已提交" + (d.return_reason ? "：" + d.return_reason : "");
+          var label = { requested: "退货申请已提交", approved: "退货已批准", rejected: "退货已驳回" }[d.return_state];
+          rr.textContent = label + (d.return_reason ? "：" + d.return_reason : "");
           out.appendChild(rr);
         } else if (d.payment_state === "received" && d.status !== "cancelled") {
           var rb = document.createElement("button"); rb.type = "button";

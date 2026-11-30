@@ -197,6 +197,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
 
   <section class="card" id="reports-card">
     <h2>经营报表（近 30 天）</h2>
+    <p class="hint" id="rep-low-summary" hidden></p>
     <div class="row">
       <div><h3>热销商品</h3>
         <table><thead><tr><th scope="col">商品</th><th scope="col">数量</th>
@@ -440,7 +441,24 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
           : (d.status === "confirmed" ? "物流：待发货" : "物流：确认后可发货");
         if (d.receipt_state === "received") st2 += " · 买家已收货";
         if (d.return_state === "requested") st2 += " · 退货申请：" + (d.return_reason || "");
+        if (d.return_state === "approved") st2 += " · 退货已批准" + (d.return_reason ? "：" + d.return_reason : "");
+        if (d.return_state === "rejected") st2 += " · 退货已驳回" + (d.return_reason ? "：" + d.return_reason : "");
         shipEl.textContent = st2;
+        if (d.return_state === "requested") {
+          function decideReturn(dec) {
+            var why = window.prompt(dec === "approved" ? "批准理由（可空）" : "驳回理由", "");
+            if (why === null) return;
+            api("/merchant/orders/" + encodeURIComponent(d.order_ref) + "/return/decide",
+                { method: "POST", body: { decision: dec, reason: why || "" } })
+              .then(function () { openOrder(current, null); });
+          }
+          var wrap = document.createElement("p");
+          var okb = document.createElement("button"); okb.type = "button"; okb.className = "ghost"; okb.textContent = "批准退货";
+          okb.addEventListener("click", function () { decideReturn("approved"); });
+          var nob = document.createElement("button"); nob.type = "button"; nob.className = "ghost"; nob.textContent = "驳回退货";
+          nob.addEventListener("click", function () { decideReturn("rejected"); });
+          wrap.appendChild(okb); wrap.appendChild(nob); shipEl.parentNode.appendChild(wrap);
+        }
       }
       var lines = $("det-lines");
       lines.textContent = "";
@@ -943,6 +961,12 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
           });
           top.appendChild(tr);
         });
+      }
+      var ls = $("rep-low-summary");
+      if (ls) {
+        var lowN = (b.data.low_stock || []).length;
+        if (lowN) { ls.hidden = false; ls.textContent = "⚠ 低库存 " + lowN + " 项，尽快补货"; }
+        else { ls.hidden = true; ls.textContent = ""; }
       }
       if (low) {
         low.textContent = "";

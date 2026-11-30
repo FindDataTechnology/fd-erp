@@ -67,7 +67,8 @@ background:none;cursor:pointer;flex:0 0 auto;}
 .reviews{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}
 .review{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}
 .review .rev-h{margin:0 0 2px;color:var(--accent);}
-.reviews textarea{width:100%;}
+.reviews textarea,.reviews input{width:100%;}
+.review .rev-img{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}
 .related{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}
 .related h2{font-size:17px;margin:0 0 10px;}
 .related ul{list-style:none;margin:0;padding:0;display:grid;
@@ -619,9 +620,10 @@ body.preset-market .cat{text-transform:uppercase;}
           pend.className = "hint"; pend.textContent = "物流：待发货";
           out.appendChild(pend);
         }
-        if (d.return_state === "requested") {
+        if (d.return_state === "requested" || d.return_state === "approved" || d.return_state === "rejected") {
           var rr = document.createElement("p"); rr.className = "hint";
-          rr.textContent = "退货申请已提交" + (d.return_reason ? "：" + d.return_reason : "");
+          var label = { requested: "退货申请已提交", approved: "退货已批准", rejected: "退货已驳回" }[d.return_state];
+          rr.textContent = label + (d.return_reason ? "：" + d.return_reason : "");
           out.appendChild(rr);
         } else if (d.payment_state === "received" && d.status !== "cancelled") {
           var rb = document.createElement("button"); rb.type = "button";
