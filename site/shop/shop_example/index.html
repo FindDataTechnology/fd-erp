@@ -74,6 +74,8 @@ background:none;cursor:pointer;flex:0 0 auto;}
 .qa-q{margin:0 0 2px;font-weight:600;}
 .qa-a{margin:0;color:var(--ink2);}
 .review .rev-img{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}
+.related-grid li.soldout a{opacity:.55;}
+.related-grid .so{display:inline-block;margin:0 8px 8px;font-size:12px;color:var(--accent);}
 .catnav{margin-top:8px;font-size:13px;color:var(--ink3);}
 .catnav a{margin-right:10px;color:var(--accent);}
 .related-grid{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;}
@@ -207,6 +209,7 @@ body.preset-market .cat{text-transform:uppercase;}
 </article>
 </div>
 <p class="empty" id="filter-empty" hidden>无匹配商品。<button type="button" id="filter-clear" class="linklike">清除筛选</button></p>
+<section class="order"><h2>最近浏览</h2><ul class="related-grid" id="recent-viewed"></ul><button type="button" id="rv-clear" class="linklike" hidden>清除最近浏览</button></section>
 
 <section class="order js-only" id="cart-section">
   <h2>购物车</h2>
@@ -1128,6 +1131,29 @@ body.preset-market .cat{text-transform:uppercase;}
     }).catch(function () { out.className = "err"; out.textContent = "查询失败"; });
   });
 
+  // 最近浏览（本机）
+  (function () {
+    var box = $("recent-viewed"); if (!box) return;
+    var ids = readStore("recent"); if (!Array.isArray(ids)) ids = [];
+    ids = ids.filter(function (id) { return catalog[id]; }).slice(0, 8);
+    ids.forEach(function (id) {
+      var it = catalog[id];
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = "p/" + encodeURIComponent(id) + "/";
+      var t = document.createElement("span"); t.className = "rt"; t.textContent = it.name;
+      var pr = document.createElement("span"); pr.className = "rp"; pr.textContent = it.price + " " + it.currency;
+      a.appendChild(t); a.appendChild(pr); li.appendChild(a); box.appendChild(li);
+    });
+    var clr = $("rv-clear");
+    if (clr) {
+      clr.hidden = ids.length === 0;
+      clr.addEventListener("click", function () {
+        try { localStorage.removeItem(storeKey("recent")); } catch (e) {}
+        box.textContent = ""; clr.hidden = true;
+      });
+    }
+  })();
   renderCart(); renderRecent(); applyFilter(); syncFavButtons(); liveRefresh();
 })();
 </script>
