@@ -34,7 +34,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base-url", default=os.environ.get("STOREFRONT_API_BASE", ""))
     ap.add_argument("--tenant", default=os.environ.get("STOREFRONT_TENANT", "acme"))
     ap.add_argument("--title", default="")
-    ap.add_argument("--note", default="")
     ap.add_argument("--out", default=str(OUT))
     args = ap.parse_args(argv)
 
@@ -44,7 +43,9 @@ def main(argv: list[str] | None = None) -> int:
               # 页内下单表单要打这个地址（买家浏览器直连 API）。存的是**对外可达**的
               # 基址——不是集群内 ClusterIP，否则买家浏览器到不了。
               "api_base": args.base_url.rstrip("/") if args.base_url else "",
-              "shop": {"title": args.title or "网上商店", "note": args.note}}
+              # 只存店铺展示名。采集备注（--note）不进快照：它会被生成器渲染成
+              # 面向买家的副标题（2026-11-30 实撞：一句采集口径上了线上店面）。
+              "shop": {"title": args.title or "网上商店"}}
 
     if not args.base_url:
         record.update({"available": False, "products": [],

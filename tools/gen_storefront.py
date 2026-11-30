@@ -1178,7 +1178,6 @@ def render(snapshot: dict) -> str:
     # 店名也来自资料读面（租户声明）；快照标题是采集参数，作兜底。
     title = ((profile.get("shop_title") or "").strip() if profile.get("available") else "") \
         or shop.get("title") or "网上商店"
-    note = shop.get("note") or ""
     degraded_line = ('<div class="note">装修未解析：本页以默认店面样式呈现'
                      f'（{_esc((profile.get("reason") or "资料读面不可得"))}）。</div>'
                      if theme_degraded else "")
@@ -1222,6 +1221,8 @@ def render(snapshot: dict) -> str:
         '当前仍可查看商品与价格。请开启脚本后重试。</p></noscript>')
 
     as_of_line = (f'<span class="sub">数据期 {_esc(as_of[:10])}</span>' if as_of else "")
+    # 副标题空着就空着：采集参数（--note）不是买家该看的东西，别渲染成店铺副题。
+    sub_line = '<div class="sub"></div>'
     skip_to = "#order-form" if api_base else "#product-grid"
     desc = (f"{title} · {len(products)} 件在售商品" if products else f"{title} · 暂无在售商品")
     if as_of:
@@ -1253,7 +1254,7 @@ def render(snapshot: dict) -> str:
         '<div class="wrap">',
         '<header>',
         f'<h1>{_esc(title)}</h1>',
-        f'<div class="sub">{_esc(note)}</div>{as_of_line}',
+        f'{sub_line}{as_of_line}',
         '</header>',
         '<div class="promo-hint" id="promo-hint" hidden></div>',
         '<div class="announce" id="shop-announce" hidden></div>',

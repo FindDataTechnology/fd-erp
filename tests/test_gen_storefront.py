@@ -244,3 +244,15 @@ def test_footer_links_stores_and_acp():
     page = gs.render(_snap([_p()], api_base="https://api.example.com"))
     assert 'href="/shop/all/"' in page
     assert 'rel="alternate" type="application/json" href="/.well-known/acp.json"' in page
+
+
+def test_collector_note_never_reaches_the_page():
+    """采集备注（--note）是内部口径，不是买家该看的店铺副标题。
+
+    2026-11-30 实撞：快照里一句「线上店面公开读面快照（含商品资料）」被渲染成线上
+    店面的副标题。生成器不再渲染它，快照也不该再写它——两道都钉住。
+    """
+    page = gs.render({"shop": {"title": "示例商店", "note": "内部采集口径"},
+                       "products": [], "available": True})
+    assert "内部采集口径" not in page
+    assert '<div class="sub"></div>' in page
