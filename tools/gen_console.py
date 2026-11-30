@@ -782,6 +782,22 @@ SCRIPT = r"""
         if (lowN) { ls.hidden = false; ls.textContent = "⚠ 低库存 " + lowN + " 项，尽快补货"; }
         else { ls.hidden = true; ls.textContent = ""; }
       }
+      var cpnTb = $("rep-cpn");
+      if (cpnTb) {
+        cpnTb.textContent = "";
+        (b.data.coupons || []).forEach(function (x) {
+          var tr = document.createElement("tr");
+          ["券", x.code, String(x.count)].forEach(function (v) {
+            var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+          }); cpnTb.appendChild(tr);
+        });
+        (b.data.promos || []).forEach(function (x) {
+          var tr = document.createElement("tr");
+          ["满减", x.id, String(x.count)].forEach(function (v) {
+            var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+          }); cpnTb.appendChild(tr);
+        });
+      }
       var srcTb = $("rep-src");
       if (srcTb) {
         srcTb.textContent = "";
@@ -1277,6 +1293,9 @@ def render(tenant: str, api_base: str, title: str) -> str:
       <div><h3>流量来源（30 天浏览）</h3>
         <table><thead><tr><th scope="col">来源</th><th scope="col">浏览</th></tr></thead>
           <tbody id="rep-src"></tbody></table></div>
+      <div><h3>券/满减使用（30 天）</h3>
+        <table><thead><tr><th scope="col">类型</th><th scope="col">名称</th>
+          <th scope="col">次数</th></tr></thead><tbody id="rep-cpn"></tbody></table></div>
       <div><h3>低库存（≤5）</h3>
         <table><thead><tr><th scope="col">商品/变体</th>
           <th scope="col">可售</th></tr></thead><tbody id="rep-low"></tbody></table></div>

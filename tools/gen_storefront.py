@@ -342,8 +342,11 @@ def _products_section(products: list[dict], api_base: str) -> str:
                 f'<button type="button" class="vchip" '
                 f'data-product="{code}" data-variant="{_esc(v.get("id"))}" '
                 f'data-vprice="{_esc(v.get("price"))}" '
-                f'data-vlabel="{_esc(v.get("label"))}">{_esc(v.get("label"))}'
+                f'data-vlabel="{_esc(v.get("label"))}"'
+                + (' disabled' if (v.get("sellable") is False or v.get("stock") == 0) else '')
+                + f'>{_esc(v.get("label"))}'
                 + (f' · {_esc(v.get("price"))}' if v.get("price") else "")
+                + (' · 售罄' if v.get("stock") == 0 else "")
                 + '</button>' for v in variants if isinstance(v, dict))
             out.append(f'<div class="variants" aria-label="可选规格">{chips}</div>')
         pstock = p.get("stock")
@@ -1213,8 +1216,8 @@ def _page_script() -> str:
         b.dataset.product = card.dataset.product; b.dataset.variant = v.id || "";
         b.dataset.vprice = (v.price != null ? String(v.price) : "");
         b.dataset.vlabel = v.label || v.id || "";
-        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "");
-        if (v.sellable === false) { b.disabled = true; b.style.opacity = ".45"; }
+        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "") + (v.stock === 0 ? " · 售罄" : "");
+        if (v.sellable === false || v.stock === 0) { b.disabled = true; b.style.opacity = ".45"; }
         vbox.appendChild(b);
       });
       bindVariantChips(card);
