@@ -143,6 +143,7 @@ background:none;cursor:pointer;flex:0 0 auto;}}
 .gallery .thumb img{{width:100%;height:100%;object-fit:cover;display:block;}}
 .pdetail{{margin-top:20px;}} .pdetail h2{{font-size:22px;}}
 .stock{{font-size:13px;color:var(--ink3);margin-top:6px;}}
+.announce{{margin:10px 0;padding:8px 12px;background:color-mix(in srgb,var(--accent) 10%,var(--paper));border-left:3px solid var(--accent);font-size:14px;}}
 .promo-hint{{margin:10px 0;padding:8px 12px;border:1px solid var(--accent);border-radius:3px;color:var(--accent);font-size:13px;}}
 .reviews{{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}}
 .review{{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}}
@@ -933,6 +934,12 @@ def _page_script() -> str:
           document.title = d.shop_title;
         }
         if (d.theme) applyTheme(d.theme);
+        var an = document.getElementById("shop-announce");
+        if (an && d.announcement) { an.textContent = d.announcement; an.hidden = false; }
+        if (d.open === false) {
+          var f = document.getElementById("order-form"); if (f) f.innerHTML = "<strong>本店暂停接单</strong>";
+          var pc = document.getElementById("cart-section"); if (pc) pc.hidden = true;
+        }
       })
       .catch(function () { if (timer) clearTimeout(timer); });
   }
@@ -1215,6 +1222,7 @@ def render(snapshot: dict) -> str:
         f'<div class="sub">{_esc(note)}</div>{as_of_line}',
         '</header>',
         '<div class="promo-hint" id="promo-hint" hidden></div>',
+        '<div class="announce" id="shop-announce" hidden></div>',
         noscript_note,
         f'<script type="application/ld+json" id="itemlist-jsonld">{jsonld}</script>',
         '<div class="note" id="stale-note" hidden>当前显示的是缓存快照，可能不是最新价格；'
@@ -1524,7 +1532,18 @@ def render_product(snapshot: dict, p: dict) -> str:
       loadReviews();
     }).catch(function () { if (msg) msg.textContent = "网络错误"; });
   });
-  loadPromos(); loadReviews();
+  function loadShop() {
+    if (!API || !tenant) return;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/storefront-profile", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        if (!b || !b.ok) return; var d = b.data || {};
+        var an = $("pv-announce");
+        if (an && d.announcement) { an.textContent = d.announcement; an.hidden = false; }
+        if (d.open === false) { var f2 = $("pv-form"); if (f2) f2.innerHTML = "<strong>本店暂停接单</strong>"; }
+      }).catch(function () {});
+  }
+  loadPromos(); loadReviews(); loadShop();
 })();
 </script>"""
     ld = _product_ld(p, site_base)
@@ -1559,6 +1578,7 @@ def render_product(snapshot: dict, p: dict) -> str:
         f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
         gallery,
         '<div class="promo-hint" id="pv-promos" hidden></div>',
+        '<div class="announce" id="pv-announce" hidden></div>',
         f'<section class="pdetail"><h2>{ptitle}</h2>',
         (f'<span class="rating" id="pv-rating">{p["rating"]["avg"]}' 
          f'（{p["rating"]["count"]} 条评价）</span>' if (p.get('rating') or {}).get('count') else ''),
