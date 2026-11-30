@@ -170,6 +170,7 @@ SCRIPT = r"""
       .then(function (body) {
         var rows = (body && body.data) || [];
         rows.forEach(function (p) { catalog[p.productId] = p.title || p.productId; });
+        initContentEditor();
       }).catch(function () {});
   }
   function loadOrders() {
@@ -478,6 +479,53 @@ SCRIPT = r"""
     });
   }
 
+  // ---- 商品内容编辑器 ----
+  function initContentEditor() {
+    var sel = $("ct-product"); if (!sel) return;
+    sel.textContent = "";
+    Object.keys(catalog).forEach(function (id) {
+      var o = document.createElement("option"); o.value = id;
+      o.textContent = id + " " + catalog[id]; sel.appendChild(o);
+    });
+    sel.addEventListener("change", function () { fillContent(sel.value); });
+    if (sel.value) fillContent(sel.value);
+  }
+  function fillContent(code) {
+    if (!code) return;
+    api("/products/" + encodeURIComponent(code)).then(function (pair) {
+      var b = pair[1]; if (!b.ok) return; var d = b.data;
+      $("ct-name").value = d.title || "";
+      $("ct-desc").value = d.description || "";
+      var specs = d.specs || {};
+      $("ct-specs").value = Object.keys(specs).map(function (k) { return k + "=" + specs[k]; }).join("\n");
+      $("ct-variants").value = (d.variants && d.variants.length)
+        ? JSON.stringify(d.variants.map(function (v) { return { id: v.id, label: v.label, price: v.price }; }), null, 1) : "";
+      $("ct-images").value = (d.images || []).join("\n");
+    });
+  }
+  function stageContent() {
+    var code = $("ct-product").value, r = $("ct-result");
+    if (!code) { if (r) r.textContent = "先选商品"; return; }
+    var it = { product_code: code, name: ($("ct-name").value || "").trim(),
+               description: $("ct-desc").value || "" };
+    var specs = {};
+    ($("ct-specs").value || "").split("\n").forEach(function (line) {
+      var i = line.indexOf("="); if (i > 0) { specs[line.slice(0, i).trim()] = line.slice(i + 1).trim(); }
+    });
+    it.specs = specs;
+    var vt = ($("ct-variants").value || "").trim();
+    if (vt) { try { it.variants = JSON.parse(vt); } catch (e) { if (r) r.textContent = "变体 JSON 不合法"; return; } }
+    else { it.variants = []; }
+    it.images = ($("ct-images").value || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+    api("/merchant/changes", { method: "POST", body: { kind: "content", items: [it], note: "内容编辑" } })
+      .then(function (pair) {
+        var b = pair[1];
+        if (r) r.textContent = b.ok ? ("已暂存 " + (b.data.id || "") + "，请到「变更审批」应用")
+                                     : ((b.error && b.error.message) || "暂存失败");
+        if (b.ok) loadChanges();
+      });
+  }
+
   function exportCsv() {
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
@@ -675,6 +723,7 @@ SCRIPT = r"""
   $("refund-btn").addEventListener("click", recordRefund);
   $("ship-btn").addEventListener("click", recordShipment);
   $("cp-create").addEventListener("click", createCoupon);
+  $("ct-stage").addEventListener("click", stageContent);
   $("ch-stage").addEventListener("click", stageChange);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); loadChanges(); } else { show(false); }
 })();
@@ -775,6 +824,19 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <table><thead><tr><th scope="col">码</th><th scope="col">类型</th><th scope="col">值</th>
       <th scope="col">门槛</th><th scope="col">有效期至</th><th scope="col">已用/上限</th>
       <th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody id="cp-body"></tbody></table>
+  </section>
+
+  <section class="card" id="content-card">
+    <h2>商品内容编辑</h2>
+    <p class="hint">改标题/详情/规格/变体/图片（图片填 http(s) URL 或站内 / 路径）。暂存后在「变更审批」应用。</p>
+    <label for="ct-product">商品</label><select id="ct-product"></select>
+    <label for="ct-name">标题</label><input id="ct-name">
+    <label for="ct-desc">详情</label><textarea id="ct-desc" rows="3"></textarea>
+    <label for="ct-specs">规格（每行 k=v）</label><textarea id="ct-specs" rows="2"></textarea>
+    <label for="ct-variants">变体（JSON 数组，可空）</label><textarea id="ct-variants" rows="2"></textarea>
+    <label for="ct-images">图片（每行一个 URL）</label><textarea id="ct-images" rows="2"></textarea>
+    <p><button type="button" id="ct-stage">暂存内容变更</button>
+       <span class="hint" id="ct-result"></span></p>
   </section>
 
   <section class="card" id="order-detail" hidden>
