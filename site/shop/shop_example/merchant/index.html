@@ -430,9 +430,12 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       $("pay-amount").value = d.amount_total;
       var shipEl = $("det-shipment");
       if (shipEl) {
-        shipEl.textContent = d.shipment
+        var st2 = d.shipment
           ? "物流：" + (d.shipment.carrier || "") + " · " + (d.shipment.tracking_no || "")
           : (d.status === "confirmed" ? "物流：待发货" : "物流：确认后可发货");
+        if (d.receipt_state === "received") st2 += " · 买家已收货";
+        if (d.return_state === "requested") st2 += " · 退货申请：" + (d.return_reason || "");
+        shipEl.textContent = st2;
       }
       var lines = $("det-lines");
       lines.textContent = "";
