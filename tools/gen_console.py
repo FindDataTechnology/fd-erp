@@ -683,12 +683,20 @@ SCRIPT = r"""
       var b = pair[1]; if (!b.ok) return;
       $("sc-open").checked = !!b.data.open;
       $("sc-ann").value = b.data.announcement || "";
+      var h = b.data.hours || null;
+      $("sc-days").value = h ? (h.days || []).join(",") : "";
+      $("sc-start").value = h ? h.start : "";
+      $("sc-end").value = h ? h.end : "";
     }).catch(function () {});
   }
   function saveShopCtl() {
-    api("/merchant/profile", { method: "PUT", body: {
-      open: $("sc-open").checked, announcement: $("sc-ann").value || ""
-    } }).then(function (pair) {
+    var body = { open: $("sc-open").checked, announcement: $("sc-ann").value || "" };
+    var days = ($("sc-days").value || "").trim();
+    if (days) {
+      body.hours = { days: days.split(",").map(function (x) { return parseInt(x.trim(), 10); }),
+                     start: $("sc-start").value, end: $("sc-end").value };
+    } else { body.hours = null; }
+    api("/merchant/profile", { method: "PUT", body: body }).then(function (pair) {
       var b = pair[1], m = $("sc-msg");
       if (m) m.textContent = b.ok ? "已保存" : ((b.error && b.error.message) || "失败");
     });
@@ -1100,6 +1108,11 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <h2>营业</h2>
     <p class="hint">关闭后停止接单（下单被拒），店面显示暂停提示。</p>
     <p><label style="display:inline"><input type="checkbox" id="sc-open"> 营业中（可接单）</label></p>
+    <div class="row3">
+      <div><label for="sc-days">营业星期（0-6，逗号分隔，空=不限）</label><input id="sc-days" placeholder="1,2,3,4,5"></div>
+      <div><label for="sc-start">开始</label><input id="sc-start" type="time"></div>
+      <div><label for="sc-end">结束</label><input id="sc-end" type="time"></div>
+    </div>
     <label for="sc-ann">公告（可空）</label><textarea id="sc-ann" rows="2" maxlength="500"></textarea>
     <p><button type="button" id="sc-save">保存</button> <span class="hint" id="sc-msg"></span></p>
   </section>

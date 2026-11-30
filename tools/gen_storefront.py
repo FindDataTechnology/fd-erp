@@ -1005,7 +1005,16 @@ def _page_script() -> str:
         }
         if (d.theme) applyTheme(d.theme);
         var an = document.getElementById("shop-announce");
-        if (an && d.announcement) { an.textContent = d.announcement; an.hidden = false; }
+        if (an && (d.announcement || d.hours)) {
+          var parts = [];
+          if (d.hours) {
+            var wd = ["日","一","二","三","四","五","六"];
+            parts.push("营业时间：" + (d.hours.days || []).map(function (x) { return "周" + wd[x]; }).join("、")
+                       + " " + d.hours.start + "-" + d.hours.end);
+          }
+          if (d.announcement) parts.push(d.announcement);
+          an.textContent = parts.join(" · "); an.hidden = false;
+        }
         if (d.open === false) {
           var f = document.getElementById("order-form"); if (f) f.innerHTML = "<strong>本店暂停接单</strong>";
           var pc = document.getElementById("cart-section"); if (pc) pc.hidden = true;
@@ -1610,7 +1619,16 @@ def render_product(snapshot: dict, p: dict) -> str:
       .then(function (b) {
         if (!b || !b.ok) return; var d = b.data || {};
         var an = $("pv-announce");
-        if (an && d.announcement) { an.textContent = d.announcement; an.hidden = false; }
+        if (an && (d.announcement || d.hours)) {
+          var parts = [];
+          if (d.hours) {
+            var wd = ["日","一","二","三","四","五","六"];
+            parts.push("营业时间：" + (d.hours.days || []).map(function (x) { return "周" + wd[x]; }).join("、")
+                       + " " + d.hours.start + "-" + d.hours.end);
+          }
+          if (d.announcement) parts.push(d.announcement);
+          an.textContent = parts.join(" · "); an.hidden = false;
+        }
         if (d.open === false) { var f2 = $("pv-form"); if (f2) f2.innerHTML = "<strong>本店暂停接单</strong>"; }
       }).catch(function () {});
   }
