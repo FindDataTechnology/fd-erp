@@ -1396,6 +1396,12 @@ def render(snapshot: dict) -> str:
         '</header>',
         '<div class="promo-hint" id="promo-hint" hidden></div>',
         '<div class="announce" id="shop-announce" hidden></div>',
+        ('<p class="catnav">' + "".join(
+            f'<a href="pages/{slug}/">{heading}</a>'
+            for slug, heading in POLICY_KEYS
+            if (profile.get(_POLICY_FIELD[slug]) or "").strip()) + '</p>')
+        if profile.get("available") and any(
+            (profile.get(_POLICY_FIELD[s]) or "").strip() for s, _ in POLICY_KEYS) else "",
         noscript_note,
         f'<script type="application/ld+json" id="itemlist-jsonld">{jsonld}</script>',
         '<div class="note" id="stale-note" hidden>当前显示的是缓存快照，可能不是最新价格；'
@@ -1415,6 +1421,33 @@ def render(snapshot: dict) -> str:
 
 def _cat_slug(category: str) -> str:
     return (str(category or "").strip().encode("utf-8").hex() or "all")
+
+
+POLICY_KEYS = (("about", "关于本店"), ("shipping", "配送说明"), ("returns", "退换政策"))
+_POLICY_FIELD = {"about": "about", "shipping": "shipping_policy", "returns": "returns_policy"}
+
+
+def render_shop_page(snapshot: dict, slug: str, heading: str, body_md: str) -> str:
+    theme, _ = _theme_of(snapshot)
+    shop = snapshot.get("shop") or {}
+    profile = snapshot.get("profile") or {}
+    title = ((profile.get("shop_title") or "").strip() if profile.get("available") else "") \
+        or shop.get("title") or "网上商店"
+    tenant = str(snapshot.get("tenant") or "").strip()
+    body_html = _rt_render(body_md)
+    return "\n".join([
+        '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<meta name="referrer" content="no-referrer">',
+        f'<title>{_esc(heading)} · {_esc(title)}</title><style>{_css(theme)}</style>',
+        '</head>',
+        f'<body class="preset-{_esc(theme["preset"])}"><div class="wrap">',
+        f'<header><h1><a href="/shop/{_esc(tenant)}/">{_esc(title)}</a></h1>'
+        f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
+        f'<h2>{_esc(heading)}</h2>',
+        f'<div class="pdetail"><div class="desc">{body_html}</div></div>',
+        '</div></body></html>',
+    ]) + "\n"
 
 
 def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
@@ -1934,8 +1967,21 @@ def main(argv: list[str] | None = None) -> int:
         cdir.mkdir(parents=True, exist_ok=True)
         (cdir / "index.html").write_text(render_category(snapshot, cat, items),
                                          encoding="utf-8")
+    # 店铺政策页（change storefront-shop-policies）
+    prof = snapshot.get("profile") or {}
+    n_policy = 0
+    if prof.get("available"):
+        for slug, heading in POLICY_KEYS:
+            text = str(prof.get(_POLICY_FIELD[slug]) or "").strip()
+            if not text:
+                continue
+            pdir = Path(args.out) / "pages" / slug
+            pdir.mkdir(parents=True, exist_ok=True)
+            (pdir / "index.html").write_text(
+                render_shop_page(snapshot, slug, heading, text), encoding="utf-8")
+            n_policy += 1
     print(f"写入 {target}（{len(page)} 字节，{len(snapshot.get('products') or [])} 件商品，"
-          f"单品页 {n_prod}，类目页 {len(cats)}）")
+          f"单品页 {n_prod}，类目页 {len(cats)}，政策页 {n_policy}）")
     return 0
 
 

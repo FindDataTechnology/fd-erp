@@ -129,6 +129,16 @@ def write_sitemap(rows: list[dict], base_url: str) -> Path:
                 cats.add(cat)
         for cat in sorted(cats):
             urls.append(f"{base}{r['url']}c/{cat.encode('utf-8').hex()}/")
+        prof = {}
+        try:
+            prof = json.loads(snap.read_text(encoding="utf-8")).get("profile") or {}
+        except (OSError, json.JSONDecodeError):
+            prof = {}
+        if prof.get("available"):
+            for slug, field in (("about", "about"), ("shipping", "shipping_policy"),
+                                ("returns", "returns_policy")):
+                if str(prof.get(field) or "").strip():
+                    urls.append(f"{base}{r['url']}pages/{slug}/")
     items = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
     body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'

@@ -712,13 +712,19 @@ SCRIPT = r"""
       $("sc-open").checked = !!b.data.open;
       $("sc-ann").value = b.data.announcement || "";
       var h = b.data.hours || null;
+      $("sc-about").value = b.data.about || "";
+      $("sc-ship").value = b.data.shipping_policy || "";
+      $("sc-return").value = b.data.returns_policy || "";
       $("sc-days").value = h ? (h.days || []).join(",") : "";
       $("sc-start").value = h ? h.start : "";
       $("sc-end").value = h ? h.end : "";
     }).catch(function () {});
   }
   function saveShopCtl() {
-    var body = { open: $("sc-open").checked, announcement: $("sc-ann").value || "" };
+    var body = { open: $("sc-open").checked, announcement: $("sc-ann").value || "",
+                 about: $("sc-about").value || "",
+                 shipping_policy: $("sc-ship").value || "",
+                 returns_policy: $("sc-return").value || "" };
     var days = ($("sc-days").value || "").trim();
     if (days) {
       body.hours = { days: days.split(",").map(function (x) { return parseInt(x.trim(), 10); }),
@@ -1154,6 +1160,9 @@ def render(tenant: str, api_base: str, title: str) -> str:
       <div><label for="sc-end">结束</label><input id="sc-end" type="time"></div>
     </div>
     <label for="sc-ann">公告（可空）</label><textarea id="sc-ann" rows="2" maxlength="500"></textarea>
+    <label for="sc-about">关于本店（可空）</label><textarea id="sc-about" rows="2" maxlength="2000"></textarea>
+    <label for="sc-ship">配送说明（可空）</label><textarea id="sc-ship" rows="2" maxlength="2000"></textarea>
+    <label for="sc-return">退换政策（可空）</label><textarea id="sc-return" rows="2" maxlength="2000"></textarea>
     <p><button type="button" id="sc-save">保存</button> <span class="hint" id="sc-msg"></span></p>
   </section>
 
