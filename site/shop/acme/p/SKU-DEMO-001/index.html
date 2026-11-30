@@ -50,6 +50,7 @@ background:none;cursor:pointer;flex:0 0 auto;}
 .gallery .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
 .pdetail{margin-top:20px;} .pdetail h2{font-size:22px;}
 .stock{font-size:13px;color:var(--ink3);margin-top:6px;}
+.announce{margin:10px 0;padding:8px 12px;background:color-mix(in srgb,var(--accent) 10%,var(--paper));border-left:3px solid var(--accent);font-size:14px;}
 .promo-hint{margin:10px 0;padding:8px 12px;border:1px solid var(--accent);border-radius:3px;color:var(--accent);font-size:13px;}
 .reviews{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}
 .review{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}
@@ -147,7 +148,7 @@ body.preset-market .card{border-top:6px solid var(--accent);border-radius:2px;}
 body.preset-market .card h2{font-family:var(--serif);font-size:19px;}
 body.preset-market .price{font-family:var(--serif);font-size:30px;letter-spacing:-.01em;}
 body.preset-market .cat{text-transform:uppercase;}
-</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "矿泉水 550ml", "image": ["/shop-api/shop/acme/assets/SKU-DEMO-001.svg"], "description": "取自深层岩泉，瓶身 550ml，整箱更划算。开盖即饮，冷藏风味更佳。", "offers": {"@type": "Offer", "price": "128", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="acme" data-product="SKU-DEMO-001"><div class="wrap"><header><h1><a href="/shop/acme/">示例商店</a></h1><div class="sub"><a href="/shop/acme/">← 返回店铺</a></div></header><div class="gallery"><img class="main" src="/shop-api/shop/acme/assets/SKU-DEMO-001.svg" alt="矿泉水 550ml"></div><div class="promo-hint" id="pv-promos" hidden></div><section class="pdetail"><h2>矿泉水 550ml</h2><div class="desc"><p>取自深层岩泉，瓶身 550ml，整箱更划算。开盖即饮，冷藏风味更佳。</p></div><table class="specs"><tbody><tr><th scope="row">净含量</th><td>550ml</td></tr><tr><th scope="row">水源</th><td>天然矿泉水</td></tr><tr><th scope="row">保质期</th><td>18 个月</td></tr></tbody></table><div class="price" id="pv-price">128 <small>CNY</small></div></section>
+</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "矿泉水 550ml", "image": ["/shop-api/shop/acme/assets/SKU-DEMO-001.svg"], "description": "取自深层岩泉，瓶身 550ml，整箱更划算。开盖即饮，冷藏风味更佳。", "offers": {"@type": "Offer", "price": "128", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="acme" data-product="SKU-DEMO-001"><div class="wrap"><header><h1><a href="/shop/acme/">示例商店</a></h1><div class="sub"><a href="/shop/acme/">← 返回店铺</a></div></header><div class="gallery"><img class="main" src="/shop-api/shop/acme/assets/SKU-DEMO-001.svg" alt="矿泉水 550ml"></div><div class="promo-hint" id="pv-promos" hidden></div><div class="announce" id="pv-announce" hidden></div><section class="pdetail"><h2>矿泉水 550ml</h2><div class="desc"><p>取自深层岩泉，瓶身 550ml，整箱更划算。开盖即饮，冷藏风味更佳。</p></div><table class="specs"><tbody><tr><th scope="row">净含量</th><td>550ml</td></tr><tr><th scope="row">水源</th><td>天然矿泉水</td></tr><tr><th scope="row">保质期</th><td>18 个月</td></tr></tbody></table><div class="price" id="pv-price">128 <small>CNY</small></div></section>
 <form class="order" id="pv-form">
   <h2>立即下单</h2>
   <div class="hint">预付单：钱进本店自有账户，平台不经手资金；金额以服务端为准。</div>
@@ -359,6 +360,17 @@ body.preset-market .cat{text-transform:uppercase;}
       loadReviews();
     }).catch(function () { if (msg) msg.textContent = "网络错误"; });
   });
-  loadPromos(); loadReviews();
+  function loadShop() {
+    if (!API || !tenant) return;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/storefront-profile", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        if (!b || !b.ok) return; var d = b.data || {};
+        var an = $("pv-announce");
+        if (an && d.announcement) { an.textContent = d.announcement; an.hidden = false; }
+        if (d.open === false) { var f2 = $("pv-form"); if (f2) f2.innerHTML = "<strong>本店暂停接单</strong>"; }
+      }).catch(function () {});
+  }
+  loadPromos(); loadReviews(); loadShop();
 })();
 </script></body></html>

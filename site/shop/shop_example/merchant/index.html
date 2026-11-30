@@ -181,6 +181,14 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       <tbody id="rv-body"></tbody></table>
   </section>
 
+  <section class="card" id="shopctl-card">
+    <h2>营业</h2>
+    <p class="hint">关闭后停止接单（下单被拒），店面显示暂停提示。</p>
+    <p><label style="display:inline"><input type="checkbox" id="sc-open"> 营业中（可接单）</label></p>
+    <label for="sc-ann">公告（可空）</label><textarea id="sc-ann" rows="2" maxlength="500"></textarea>
+    <p><button type="button" id="sc-save">保存</button> <span class="hint" id="sc-msg"></span></p>
+  </section>
+
   <section class="card" id="order-detail" hidden>
     <h2>订单 <span id="det-ref"></span>
       <button type="button" class="linklike" id="copy-ref">复制单号</button>
@@ -436,7 +444,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos(); loadReviewsConsole();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos(); loadReviewsConsole(); loadShopCtl();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -861,6 +869,23 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     }).catch(function () {});
   }
 
+  // ---- 营业开关/公告 ----
+  function loadShopCtl() {
+    api("/merchant/profile").then(function (pair) {
+      var b = pair[1]; if (!b.ok) return;
+      $("sc-open").checked = !!b.data.open;
+      $("sc-ann").value = b.data.announcement || "";
+    }).catch(function () {});
+  }
+  function saveShopCtl() {
+    api("/merchant/profile", { method: "PUT", body: {
+      open: $("sc-open").checked, announcement: $("sc-ann").value || ""
+    } }).then(function (pair) {
+      var b = pair[1], m = $("sc-msg");
+      if (m) m.textContent = b.ok ? "已保存" : ((b.error && b.error.message) || "失败");
+    });
+  }
+
   function exportCsv() {
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
@@ -1068,6 +1093,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
   $("ct-file").addEventListener("change", function () { uploadImage(this.files && this.files[0]); });
   $("stock-save").addEventListener("click", saveStock);
   $("pr-create").addEventListener("click", createPromo);
+  $("sc-save").addEventListener("click", saveShopCtl);
   $("ch-stage").addEventListener("click", stageChange);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); loadChanges(); } else { show(false); }
 })();
