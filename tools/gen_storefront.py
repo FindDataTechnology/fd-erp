@@ -474,10 +474,17 @@ def _page_script() -> str:
     return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
   }
   var SESSION = newSession();
+  var SRC = "direct";
+  try {
+    if (document.referrer) {
+      var rh = new URL(document.referrer).host;
+      if (rh && rh !== location.host) SRC = rh.replace(/^www\./, "");
+    }
+  } catch (e) {}
   function track(kind, extra) {
     if (!API || !tenant) return;
     try {
-      var body = { kind: kind, session: SESSION };
+      var body = { kind: kind, session: SESSION, src: SRC };
       if (extra && extra.productId) body.productId = extra.productId;
       if (extra && extra.orderRef) body.orderRef = extra.orderRef;
       fetch(API + "/shop/" + encodeURIComponent(tenant) + "/events", {
@@ -1675,9 +1682,16 @@ def render_product(snapshot: dict, p: dict) -> str:
   var code = document.body.dataset.product || "";
   var $ = function (id) { return document.getElementById(id); };
   var form = $("pv-form");
+  var SRC2 = "direct";
+  try {
+    if (document.referrer) {
+      var rh2 = new URL(document.referrer).host;
+      if (rh2 && rh2 !== location.host) SRC2 = rh2.replace(/^www\./, "");
+    }
+  } catch (e) {}
   function track(kind, extra) {
     if (!API || !tenant) return;
-    try { var b = { kind: kind, session: "pv-" + Math.random().toString(36).slice(2, 10) };
+    try { var b = { kind: kind, session: "pv-" + Math.random().toString(36).slice(2, 10), src: SRC2 };
       if (extra) { if (extra.productId) b.productId = extra.productId; if (extra.orderRef) b.orderRef = extra.orderRef; }
       fetch(API + "/shop/" + encodeURIComponent(tenant) + "/events", { method: "POST", keepalive: true,
         headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).catch(function(){}); } catch (e) {}

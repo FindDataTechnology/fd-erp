@@ -782,6 +782,17 @@ SCRIPT = r"""
         if (lowN) { ls.hidden = false; ls.textContent = "⚠ 低库存 " + lowN + " 项，尽快补货"; }
         else { ls.hidden = true; ls.textContent = ""; }
       }
+      var srcTb = $("rep-src");
+      if (srcTb) {
+        srcTb.textContent = "";
+        (b.data.sources || []).forEach(function (x) {
+          var tr = document.createElement("tr");
+          [x.src, String(x.views)].forEach(function (v) {
+            var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+          });
+          srcTb.appendChild(tr);
+        });
+      }
       if (low) {
         low.textContent = "";
         (b.data.low_stock || []).forEach(function (r) {
@@ -1263,6 +1274,9 @@ def render(tenant: str, api_base: str, title: str) -> str:
       <div><h3>热销商品</h3>
         <table><thead><tr><th scope="col">商品</th><th scope="col">数量</th>
           <th scope="col">金额</th></tr></thead><tbody id="rep-top"></tbody></table></div>
+      <div><h3>流量来源（30 天浏览）</h3>
+        <table><thead><tr><th scope="col">来源</th><th scope="col">浏览</th></tr></thead>
+          <tbody id="rep-src"></tbody></table></div>
       <div><h3>低库存（≤5）</h3>
         <table><thead><tr><th scope="col">商品/变体</th>
           <th scope="col">可售</th></tr></thead><tbody id="rep-low"></tbody></table></div>
