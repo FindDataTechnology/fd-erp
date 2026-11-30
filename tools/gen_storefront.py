@@ -383,6 +383,7 @@ def _order_form() -> str:
     <div><label for="ship-phone">联系电话</label><input id="ship-phone" name="phone" required></div>
   </div>
   <label for="ship-address">收货地址</label><input id="ship-address" name="address">
+  <button type="button" id="clear-ship" class="linklike">清除本机收货信息</button>
   <label for="coupon-code">优惠码（可选）</label><input id="coupon-code" name="coupon"
     placeholder="输入优惠码，下单时校验" autocomplete="off">
   <details class="direct">
@@ -598,6 +599,18 @@ def _page_script() -> str:
     applyFilter();
   });
 
+  // 本机收货信息（复购预填；只存本机）
+  (function () {
+    var ship = readStore("shipto");
+    if (!ship || typeof ship !== "object") return;
+    [["ship-name", ship.name], ["ship-phone", ship.phone], ["ship-address", ship.address]]
+      .forEach(function (kv) { var el = $(kv[0]); if (el && !el.value) el.value = kv[1] || ""; });
+  })();
+  var clearShip = $("clear-ship");
+  if (clearShip) clearShip.addEventListener("click", function () {
+    try { localStorage.removeItem(storeKey("shipto")); } catch (e) {}
+    ["ship-name", "ship-phone", "ship-address"].forEach(function (id) { var el = $(id); if (el) el.value = ""; });
+  });
   // ---- 购物车（商品 + 变体 + 数量；收货信息永不落本地）----
   var cart = readStore("cart");
   if (!Array.isArray(cart)) cart = [];
@@ -811,6 +824,13 @@ def _page_script() -> str:
           pend.className = "hint"; pend.textContent = "物流：待发货";
           out.appendChild(pend);
         }
+        if (d.receipt_state === "received" && d.lines && d.lines.length) {
+          var rv = document.createElement("p");
+          var ra = document.createElement("a");
+          ra.href = "/shop/" + encodeURIComponent(tenant) + "/p/" + encodeURIComponent(d.lines[0].product) + "/#reviews";
+          ra.textContent = "去评价这件商品";
+          rv.appendChild(ra); out.appendChild(rv);
+        }
         if (d.return_state === "requested" || d.return_state === "approved" || d.return_state === "rejected") {
           var rr = document.createElement("p"); rr.className = "hint";
           var label = { requested: "退货申请已提交", approved: "退货已批准", rejected: "退货已驳回" }[d.return_state];
@@ -953,6 +973,13 @@ def _page_script() -> str:
       }
       var d = body.data;
       lastRef = d.order_ref;
+      try {
+        writeStore("shipto", {
+          name: (($("ship-name") || {}).value || "").trim(),
+          phone: (($("ship-phone") || {}).value || "").trim(),
+          address: (($("ship-address") || {}).value || "").trim()
+        });
+      } catch (e) {}
       cart = []; persistCart(); renderCart(); rememberOrder(d.order_ref);
       ["ship-name", "ship-phone", "ship-address", "line-code", "coupon-code"].forEach(function (id) {
         var el = $(id); if (el) el.value = "";
@@ -1735,10 +1762,10 @@ def render_product(snapshot: dict, p: dict) -> str:
     var rating = parseInt(($("pv-rev-r") || {}).value || "0", 10);
     var text = (($("pv-rev-t") || {}).value || "").trim();
     if (!API || !tenant) { if (msg) msg.textContent = "未配置接口"; return; }
+    var imgs = (($("pv-rev-imgs") || {}).value || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
           + encodeURIComponent(code) + "/reviews", {
       method: "POST", headers: { "content-type": "application/json" },
-      var imgs = (($("pv-rev-imgs") || {}).value || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
       body: JSON.stringify({ rating: rating, text: text, images: imgs, image: (imgs[0] || "") })
     }).then(function (r) { return r.json(); }).then(function (b) {
       if (!b.ok) { if (msg) msg.textContent = (b.error && b.error.message) || "提交失败"; return; }
@@ -1779,6 +1806,16 @@ def render_product(snapshot: dict, p: dict) -> str:
     sf();
   });
   sf();
+  var sb = $("pv-share");
+  if (sb) sb.addEventListener("click", function () {
+    var url = location.origin + location.pathname;
+    if (navigator.share) {
+      navigator.share({ title: document.title, url: url }).catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { sb.textContent = "已复制链接"; },
+        function () { window.prompt("复制链接", url); });
+    } else { window.prompt("复制链接", url); }
+  });
   loadPromos(); loadReviews(); loadShop();
 })();
 </script>"""
@@ -1817,6 +1854,7 @@ def render_product(snapshot: dict, p: dict) -> str:
         '<div class="announce" id="pv-announce" hidden></div>',
         f'<section class="pdetail"><h2>{ptitle}</h2>',
         f'<button type="button" class="fav" id="pv-fav" data-fav="{code}">收藏</button>',
+        '<button type="button" class="fav" id="pv-share">分享</button>',
         (f'<span class="rating" id="pv-rating">{p["rating"]["avg"]}' 
          f'（{p["rating"]["count"]} 条评价）</span>' if (p.get('rating') or {}).get('count') else ''),
         (f'<div class="desc">{desc_html}</div>' if desc_html else ""),
@@ -1826,7 +1864,7 @@ def render_product(snapshot: dict, p: dict) -> str:
         stock_line,
         '</section>',
         form,
-        '<section class="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div>'
+        '<section class="reviews" id="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div>'
         '<form id="pv-rev-form"><label for="pv-rev-r">评分</label>'
         '<select id="pv-rev-r"><option>5</option><option>4</option><option>3</option>'
         '<option>2</option><option>1</option></select>'
