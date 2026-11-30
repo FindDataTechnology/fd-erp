@@ -70,6 +70,13 @@ background:none;cursor:pointer;flex:0 0 auto;}
 .reviews textarea,.reviews input{width:100%;}
 .review .rev-reply{color:var(--ink2);background:color-mix(in srgb,var(--rule) 20%,var(--paper));padding:4px 8px;border-radius:2px;}
 .review .rev-img{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}
+.catnav{margin-top:8px;font-size:13px;color:var(--ink3);}
+.catnav a{margin-right:10px;color:var(--accent);}
+.related-grid{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;}
+.related-grid li a{display:block;text-decoration:none;color:inherit;border:1px solid var(--rule);border-radius:3px;overflow:hidden;}
+.related-grid img,.related-grid .ph{width:100%;height:90px;object-fit:cover;display:block;background:color-mix(in srgb,var(--rule) 40%,var(--paper));}
+.related-grid .rt{display:block;padding:6px 8px 0;font-size:13px;}
+.related-grid .rp{display:block;padding:2px 8px 8px;font-size:12px;color:var(--accent);}
 .related{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}
 .related h2{font-size:17px;margin:0 0 10px;}
 .related ul{list-style:none;margin:0;padding:0;display:grid;
@@ -178,6 +185,7 @@ body.preset-market .cat{text-transform:uppercase;}
 <label class="sr-only" for="filter-q">搜索商品</label>
 <input id="filter-q" type="search" placeholder="搜索商品名或类目" autocomplete="off">
 <div class="chips"><button type="button" class="chip is-on" data-cat="">全部</button><button type="button" class="chip" id="fav-filter">我的收藏</button><button type="button" class="chip" data-cat="饮品">饮品</button><button type="button" class="chip" data-cat="耗材">耗材</button></div>
+<p class="catnav">类目页：<a href="c/e88097e69d90/">耗材</a><a href="c/e9a5aee59381/">饮品</a></p>
 <label class="sr-only" for="sort-select">排序</label>
 <select id="sort-select" aria-label="排序"><option value="">默认顺序</option><option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option><option value="title">按名称</option><option value="sales">销量优先</option><option value="rating">评分优先</option></select>
 </div>
