@@ -165,6 +165,7 @@ body.preset-market .cat{text-transform:uppercase;}
 <body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="shop_example"><a class="skip" href="#order-form">跳到主内容</a><div class="wrap">
 <header>
 <h1>第二家店</h1>
+<span id="shop-rating" class="rating" hidden></span>
 <div class="sub"></div><span class="sub">数据期 2026-11-30</span>
 </header>
 <div class="promo-hint" id="promo-hint" hidden></div>
@@ -237,6 +238,16 @@ body.preset-market .cat{text-transform:uppercase;}
   <ul class="recent-list" id="recent-list"></ul>
   <button type="button" id="recent-clear" class="linklike">清除本地记录</button>
 </section>
+<form class="order js-only" id="lookup-form">
+  <h2>找回我的订单</h2>
+  <div class="hint">输入下单时的手机号与收货人姓名，查回近 90 天订单（不显示地址）。</div>
+  <div class="row">
+    <div><label for="lk-phone">手机号</label><input id="lk-phone" autocomplete="off"></div>
+    <div><label for="lk-name">收货人</label><input id="lk-name" autocomplete="off"></div>
+  </div>
+  <button type="submit" id="lk-submit">找回</button>
+  <div id="lk-result" role="status" aria-live="polite"></div>
+</form>
 <form class="order js-only" id="status-form">
   <h2>查询订单</h2>
   <div class="hint">输入下单时得到的订单号，查看到账与履约状态。</div>
@@ -1021,6 +1032,48 @@ body.preset-market .cat{text-transform:uppercase;}
       })
       .catch(function () { markStale(); });
   }
+
+  // 店铺评分
+  if (API && tenant) {
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/rating", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        var el = $("shop-rating");
+        if (!el || !b || !b.ok || !b.data.count) return;
+        el.textContent = "★ " + b.data.avg + "（" + b.data.count + "）";
+        el.hidden = false;
+      }).catch(function () {});
+  }
+  // 订单找回
+  var lkForm = $("lookup-form");
+  if (lkForm) lkForm.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var out = $("lk-result");
+    var phone = (($("lk-phone") || {}).value || "").trim();
+    var name = (($("lk-name") || {}).value || "").trim();
+    if (!phone || !name) { out.className = "err"; out.textContent = "请填写手机号与收货人。"; return; }
+    out.className = ""; out.textContent = "查询中…";
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders/lookup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ phone: phone, name: name })
+    }).then(function (r) { return r.json(); }).then(function (b) {
+      if (!b.ok) { out.className = "err"; out.textContent = (b.error && b.error.message) || "查询失败"; return; }
+      var rows = b.data.orders || [];
+      out.className = ""; out.textContent = "";
+      if (!rows.length) { out.textContent = "没有找到匹配订单。"; return; }
+      rows.forEach(function (o) {
+        var p = document.createElement("p");
+        var a = document.createElement("button"); a.type = "button"; a.className = "linklike";
+        a.textContent = o.order_ref;
+        a.addEventListener("click", function () { queryOrder(o.order_ref); });
+        p.appendChild(a);
+        p.appendChild(document.createTextNode(" · " + (o.ordered_at || "") + " · " +
+          (o.status === "cancelled" ? "已取消" : (o.payment_state === "received" ? "已到账" : "待付款")) +
+          " · " + o.amount_total + " " + o.currency));
+        out.appendChild(p);
+      });
+    }).catch(function () { out.className = "err"; out.textContent = "查询失败"; });
+  });
 
   renderCart(); renderRecent(); applyFilter(); syncFavButtons(); liveRefresh();
 })();
