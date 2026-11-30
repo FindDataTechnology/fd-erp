@@ -142,6 +142,16 @@ background:none;cursor:pointer;flex:0 0 auto;}}
 .gallery .thumb img{{width:100%;height:100%;object-fit:cover;display:block;}}
 .pdetail{{margin-top:20px;}} .pdetail h2{{font-size:22px;}}
 .stock{{font-size:13px;color:var(--ink3);margin-top:6px;}}
+.related{{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}}
+.related h2{{font-size:17px;margin:0 0 10px;}}
+.related ul{{list-style:none;margin:0;padding:0;display:grid;
+grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;}}
+.related li a{{display:block;text-decoration:none;color:inherit;
+border:1px solid var(--rule);border-radius:3px;overflow:hidden;}}
+.related li img,.related li .ph{{width:100%;height:90px;object-fit:cover;display:block;
+background:color-mix(in srgb,var(--rule) 40%,var(--paper));}}
+.related .rt{{display:block;padding:6px 8px 0;font-size:13px;}}
+.related .rp{{display:block;padding:2px 8px 8px;font-size:12px;color:var(--accent);}}
 .card .body{{padding:var(--pad);}}
 .card h2{{font-size:16px;font-weight:600;margin:0 0 4px;}}
 .card .cat{{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}}
@@ -1316,6 +1326,68 @@ def render_product(snapshot: dict, p: dict) -> str:
         if (!body || !body.ok) { var pe = $("pv-form"); if (pe) pe.innerHTML = "<strong>已下架或不可售</strong>"; return; }
         var d = body.data, st = $("pv-stock");
         var priceEl = $("pv-price"); if (priceEl) priceEl.textContent = d.unit_price + " " + d.currency;
+        var dent = document.querySelector(".pdetail");
+        var h2 = document.querySelector(".pdetail h2"); if (h2) h2.textContent = d.title || "";
+        document.title = (d.title || "") + " · " +
+          ((document.querySelector("header h1 a") || {}).textContent || "");
+        // 详情（服务端已安全渲染）
+        var descEl = document.querySelector(".pdetail .desc");
+        var dh = (d.description_html || "").trim();
+        if (dh) {
+          if (!descEl) {
+            descEl = document.createElement("div"); descEl.className = "desc";
+            if (dent && dent.querySelector("h2")) {
+              dent.insertBefore(descEl, dent.querySelector("h2").nextSibling);
+            }
+          }
+          descEl.innerHTML = dh;
+        } else if (descEl) { descEl.remove(); }
+        // 相册
+        var g = document.querySelector(".gallery");
+        if (g && d.images && d.images.length) {
+          g.textContent = "";
+          var m = document.createElement("img");
+          m.className = "main"; m.src = d.images[0]; m.alt = d.title || ""; g.appendChild(m);
+          if (d.images.length > 1) {
+            var th = document.createElement("div"); th.className = "thumbs";
+            d.images.slice(0, 8).forEach(function (u) {
+              var b = document.createElement("button"); b.type = "button"; b.className = "thumb";
+              b.setAttribute("data-src", u);
+              var im = document.createElement("img"); im.src = u; im.alt = "";
+              b.appendChild(im);
+              b.addEventListener("click", function () { m.src = u; });
+              th.appendChild(b);
+            });
+            g.appendChild(th);
+          }
+        }
+        // 规格
+        var specs = d.specs || {}, ks = Object.keys(specs);
+        var oldSp = document.querySelector(".pdetail table.specs");
+        if (ks.length) {
+          var tb = oldSp || document.createElement("table"); tb.className = "specs";
+          tb.textContent = ""; var tbd = document.createElement("tbody");
+          ks.forEach(function (k) {
+            var tr = document.createElement("tr");
+            var th2 = document.createElement("th"); th2.textContent = k;
+            var td = document.createElement("td"); td.textContent = String(specs[k]);
+            tr.appendChild(th2); tr.appendChild(td); tbd.appendChild(tr);
+          });
+          tb.appendChild(tbd);
+          if (!oldSp && dent) dent.appendChild(tb);
+        } else if (oldSp) { oldSp.remove(); }
+        // 变体
+        var sel2 = $("pv-variant");
+        if (sel2) {
+          sel2.textContent = "";
+          (d.variants || []).forEach(function (v) {
+            var o = document.createElement("option"); o.value = v.id || "";
+            if (v.price != null) o.setAttribute("data-price", v.price);
+            if (v.sellable === false) o.disabled = true;
+            o.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "");
+            sel2.appendChild(o);
+          });
+        }
         if (st) { if (d.stock == null) { st.hidden = true; } else { st.hidden = false; st.textContent = "库存 " + d.stock; } }
         if (d.stock === 0 && form) { form.innerHTML = "<strong>已售罄</strong>"; }
       }).catch(function () {});
@@ -1361,6 +1433,21 @@ def render_product(snapshot: dict, p: dict) -> str:
 </script>"""
 
     ld = _product_ld(p, site_base)
+    # 相关推荐：同店其他在售商品（最多 6），链到各自单品页
+    others = [x for x in (snapshot.get("products") or [])
+              if isinstance(x, dict) and str(x.get("productId")) != str(p.get("productId"))][:6]
+    rel_html = ""
+    if others:
+        lis = ""
+        for x in others:
+            img = (x.get("images") or [None])[0]
+            thumb = (f'<img src="{_esc(img)}" alt="" loading="lazy">' if img
+                     else '<span class="ph"></span>')
+            lis += (f'<li><a href="../{_esc(x.get("productId"))}/">{thumb}'
+                    f'<span class="rt">{_esc(x.get("title"))}</span>'
+                    f'<span class="rp">{_esc(x.get("unit_price"))} '
+                    f'{_esc(x.get("currency"))}</span></a></li>')
+        rel_html = f'<section class="related"><h2>相关商品</h2><ul>{lis}</ul></section>'
     nl = "".join([
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -1384,6 +1471,7 @@ def render_product(snapshot: dict, p: dict) -> str:
         stock_line,
         '</section>',
         form,
+        rel_html,
         '<div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div>',
         '</div>', script,
         '</body></html>',
