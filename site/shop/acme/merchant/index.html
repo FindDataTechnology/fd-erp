@@ -113,6 +113,25 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       <th scope="col">下单金额</th></tr></thead><tbody id="trend-body"></tbody></table>
   </section>
 
+  <section class="card" id="coupons-card">
+    <h2>优惠券</h2>
+    <p class="hint">匿名零售券：一单限用一张，服务端权威校验（存在/启用/期内/次数/门槛）。</p>
+    <div class="row3">
+      <div><label for="cp-code">码</label><input id="cp-code" placeholder="如 SAVE10" autocomplete="off"></div>
+      <div><label for="cp-kind">类型</label><select id="cp-kind">
+        <option value="percent">percent（百分比）</option>
+        <option value="amount">amount（立减）</option></select></div>
+      <div><label for="cp-value">值</label><input id="cp-value" placeholder="10 或 5"></div>
+      <div><label for="cp-min">门槛（小计≥，可空）</label><input id="cp-min" placeholder="0"></div>
+      <div><label for="cp-valid">有效期至（可空）</label><input id="cp-valid" type="date"></div>
+      <div><label for="cp-max">可用次数（0=不限）</label><input id="cp-max" placeholder="0"></div>
+    </div>
+    <p><button type="button" id="cp-create">建券</button> <span class="hint" id="cp-result"></span></p>
+    <table><thead><tr><th scope="col">码</th><th scope="col">类型</th><th scope="col">值</th>
+      <th scope="col">门槛</th><th scope="col">有效期至</th><th scope="col">已用/上限</th>
+      <th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody id="cp-body"></tbody></table>
+  </section>
+
   <section class="card" id="order-detail" hidden>
     <h2>订单 <span id="det-ref"></span>
       <button type="button" class="linklike" id="copy-ref">复制单号</button>
@@ -367,7 +386,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -562,6 +581,54 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
         ? ("近 14 天：" + totalN + " 单 / " + (Math.round(totalAmt * 100) / 100) + " " + cur)
         : "近 14 天无订单。";
     }
+  }
+
+  // ---- 优惠券管理 ----
+  function loadCoupons() {
+    api("/merchant/coupons").then(function (pair) {
+      var body = pair[1], tb = $("cp-body"), res = $("cp-result");
+      if (!tb) return;
+      tb.textContent = "";
+      if (!body.ok) { if (res) res.textContent = "券不可用：" + ((body.error && body.error.message) || ""); return; }
+      (body.data.coupons || []).forEach(function (c) {
+        var tr = document.createElement("tr");
+        [c.code, c.kind, c.value, c.min_total || "0", c.valid_to || "—",
+         (c.used_count || 0) + "/" + (c.max_uses || "∞"),
+         c.active ? "启用" : "停用"].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        var td = document.createElement("td"), b = document.createElement("button");
+        b.type = "button"; b.className = "ghost"; b.textContent = c.active ? "停用" : "启用";
+        b.addEventListener("click", function () { toggleCoupon(c.code, !c.active); });
+        td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+      });
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { var r = $("cp-result"); if (r) r.textContent = String(e); } });
+  }
+  function toggleCoupon(code, active) {
+    api("/merchant/coupons/" + encodeURIComponent(code) + "/active",
+        { method: "POST", body: { active: active } }).then(function (pair) {
+      var b = pair[1], r = $("cp-result");
+      if (r) r.textContent = b.ok ? "已更新" : ((b.error && b.error.message) || "失败");
+      if (b.ok) loadCoupons();
+    });
+  }
+  function createCoupon() {
+    var code = ($("cp-code").value || "").trim();
+    var value = ($("cp-value").value || "").trim();
+    var r = $("cp-result");
+    if (!code || !value) { if (r) r.textContent = "需填码与值"; return; }
+    var body = { code: code, kind: $("cp-kind").value, value: value };
+    var mt = ($("cp-min").value || "").trim(); if (mt) body.min_total = mt;
+    var vt = ($("cp-valid").value || "").trim(); if (vt) body.valid_to = vt;
+    var mx = ($("cp-max").value || "").trim(); if (mx) body.max_uses = parseInt(mx, 10) || 0;
+    api("/merchant/coupons", { method: "POST", body: body }).then(function (pair) {
+      var b = pair[1];
+      if (r) r.textContent = b.ok ? ("已建 " + b.data.code) : ((b.error && b.error.message) || "失败");
+      if (b.ok) {
+        ["cp-code", "cp-value", "cp-min", "cp-valid", "cp-max"].forEach(function (id) { $(id).value = ""; });
+        loadCoupons();
+      }
+    });
   }
 
   function exportCsv() {
@@ -760,6 +827,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
   $("cancel-btn").addEventListener("click", cancelOrder);
   $("refund-btn").addEventListener("click", recordRefund);
   $("ship-btn").addEventListener("click", recordShipment);
+  $("cp-create").addEventListener("click", createCoupon);
   $("ch-stage").addEventListener("click", stageChange);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); loadChanges(); } else { show(false); }
 })();
