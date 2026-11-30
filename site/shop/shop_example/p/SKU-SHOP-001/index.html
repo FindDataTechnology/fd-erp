@@ -161,7 +161,7 @@ body.preset-market .card{border-top:6px solid var(--accent);border-radius:2px;}
 body.preset-market .card h2{font-family:var(--serif);font-size:19px;}
 body.preset-market .price{font-family:var(--serif);font-size:30px;letter-spacing:-.01em;}
 body.preset-market .cat{text-transform:uppercase;}
-</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "矿泉水 550ml", "image": [], "description": "", "offers": {"@type": "Offer", "price": "128", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="shop_example" data-product="SKU-SHOP-001"><div class="wrap"><header><h1><a href="/shop/shop_example/">第二家店</a></h1><div class="sub"><a href="/shop/shop_example/">← 返回店铺</a></div></header><div class="gallery"><div class="ph" aria-hidden="true"></div></div><div class="promo-hint" id="pv-promos" hidden></div><div class="announce" id="pv-announce" hidden></div><section class="pdetail"><h2>矿泉水 550ml</h2><button type="button" class="fav" id="pv-fav" data-fav="SKU-SHOP-001">收藏</button><span class="rating" id="pv-rating">5.0（1 条评价）</span><div class="price" id="pv-price">128 <small>CNY</small></div></section>
+</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "矿泉水 550ml", "image": [], "description": "", "offers": {"@type": "Offer", "price": "128", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="shop_example" data-product="SKU-SHOP-001"><div class="wrap"><header><h1><a href="/shop/shop_example/">第二家店</a></h1><div class="sub"><a href="/shop/shop_example/">← 返回店铺</a></div></header><div class="gallery"><div class="ph" aria-hidden="true"></div></div><div class="promo-hint" id="pv-promos" hidden></div><div class="announce" id="pv-announce" hidden></div><section class="pdetail"><h2>矿泉水 550ml</h2><button type="button" class="fav" id="pv-fav" data-fav="SKU-SHOP-001">收藏</button><button type="button" class="fav" id="pv-share">分享</button><span class="rating" id="pv-rating">5.0（1 条评价）</span><div class="price" id="pv-price">128 <small>CNY</small></div></section>
 <form class="order" id="pv-form">
   <h2>立即下单</h2>
   <div class="hint">预付单：钱进本店自有账户，平台不经手资金；金额以服务端为准。</div>
@@ -175,7 +175,7 @@ body.preset-market .cat{text-transform:uppercase;}
   <label for="pv-coupon">优惠码（可选）</label><input id="pv-coupon" autocomplete="off">
   <button type="submit" id="pv-submit">提交订单</button>
   <div id="pv-result" class="result" role="status" aria-live="polite"></div>
-</form><section class="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div><form id="pv-rev-form"><label for="pv-rev-r">评分</label><select id="pv-rev-r"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label for="pv-rev-t">评价（可选）</label><textarea id="pv-rev-t" rows="2" maxlength="500"></textarea><label for="pv-rev-imgs">图片 URL（每行一个，最多 3）</label><textarea id="pv-rev-imgs" rows="2" placeholder="https://… 或 /shop-api/…"></textarea><button type="submit">提交评价</button><div id="pv-rev-msg" class="hint"></div></form></section><section class="related"><h2>相关商品</h2><ul><li><a href="../SKU-SHOP-002/"><span class="ph"></span><span class="rt">苏打水 380ml</span><span class="rp">66 CNY</span></a></li></ul></section><div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div></div>
+</form><section class="reviews" id="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div><form id="pv-rev-form"><label for="pv-rev-r">评分</label><select id="pv-rev-r"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label for="pv-rev-t">评价（可选）</label><textarea id="pv-rev-t" rows="2" maxlength="500"></textarea><label for="pv-rev-imgs">图片 URL（每行一个，最多 3）</label><textarea id="pv-rev-imgs" rows="2" placeholder="https://… 或 /shop-api/…"></textarea><button type="submit">提交评价</button><div id="pv-rev-msg" class="hint"></div></form></section><section class="related"><h2>相关商品</h2><ul><li><a href="../SKU-SHOP-002/"><span class="ph"></span><span class="rt">苏打水 380ml</span><span class="rp">66 CNY</span></a></li></ul></section><div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div></div>
 <script>
 (function () {
   var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
@@ -372,10 +372,10 @@ body.preset-market .cat{text-transform:uppercase;}
     var rating = parseInt(($("pv-rev-r") || {}).value || "0", 10);
     var text = (($("pv-rev-t") || {}).value || "").trim();
     if (!API || !tenant) { if (msg) msg.textContent = "未配置接口"; return; }
+    var imgs = (($("pv-rev-imgs") || {}).value || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
           + encodeURIComponent(code) + "/reviews", {
       method: "POST", headers: { "content-type": "application/json" },
-      var imgs = (($("pv-rev-imgs") || {}).value || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
       body: JSON.stringify({ rating: rating, text: text, images: imgs, image: (imgs[0] || "") })
     }).then(function (r) { return r.json(); }).then(function (b) {
       if (!b.ok) { if (msg) msg.textContent = (b.error && b.error.message) || "提交失败"; return; }
@@ -416,6 +416,16 @@ body.preset-market .cat{text-transform:uppercase;}
     sf();
   });
   sf();
+  var sb = $("pv-share");
+  if (sb) sb.addEventListener("click", function () {
+    var url = location.origin + location.pathname;
+    if (navigator.share) {
+      navigator.share({ title: document.title, url: url }).catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { sb.textContent = "已复制链接"; },
+        function () { window.prompt("复制链接", url); });
+    } else { window.prompt("复制链接", url); }
+  });
   loadPromos(); loadReviews(); loadShop();
 })();
 </script></body></html>
