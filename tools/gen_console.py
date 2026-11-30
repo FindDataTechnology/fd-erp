@@ -291,7 +291,7 @@ SCRIPT = r"""
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos(); loadReviewsConsole(); loadShopCtl(); loadReports(); loadQuestionsConsole();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadStockHistory(); loadPromos(); loadReviewsConsole(); loadShopCtl(); loadReports(); loadQuestionsConsole();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -909,6 +909,43 @@ SCRIPT = r"""
       }).catch(function () { msg("导出失败"); });
   }
 
+  function loadStockHistory() {
+    api("/merchant/stock/history?limit=20").then(function (pair) {
+      var b = pair[1], tb = $("stock-hist"); if (!tb || !b.ok) return;
+      tb.textContent = "";
+      (b.data.history || []).slice().reverse().forEach(function (e) {
+        var tr = document.createElement("tr");
+        [String(e.at || "").slice(0, 19), e.kind || "", e.key || "",
+         (e.delta != null ? String(e.delta) : (e.qty != null ? String(e.qty) : ""))].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+    }).catch(function () {});
+  }
+  function exportProducts() {
+    api("/products?limit=500").then(function (pair) {
+      var b = pair[1]; if (!b.ok) return;
+      var head = ["code", "title", "category", "price", "currency", "stock", "rating_avg", "rating_count"];
+      var lines = [head.join(",")];
+      (b.data || []).forEach(function (p) {
+        var r = p.rating || {};
+        var row = [p.productId, p.title, p.category || "", p.unit_price, p.currency,
+                   (p.stock == null ? "" : p.stock), r.avg == null ? "" : r.avg,
+                   r.count == null ? "" : r.count];
+        lines.push(row.map(function (v) {
+          var s2 = String(v == null ? "" : v);
+          return /[",\n]/.test(s2) ? '"' + s2.replace(/"/g, '""') + '"' : s2;
+        }).join(","));
+      });
+      var blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "products-" + tenant + ".csv";
+      a.click();
+    }).catch(function () {});
+  }
+
   function exportCsv() {
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
@@ -1123,6 +1160,7 @@ SCRIPT = r"""
   $("ct-stage").addEventListener("click", stageContent);
   $("ct-file").addEventListener("change", function () { uploadImage(this.files && this.files[0]); });
   $("stock-save").addEventListener("click", saveStock);
+  $("export-products").addEventListener("click", exportProducts);
   $("pr-create").addEventListener("click", createPromo);
   $("sc-save").addEventListener("click", saveShopCtl);
   $("ch-stage").addEventListener("click", stageChange);
@@ -1251,7 +1289,12 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <table><thead><tr><th scope="col">商品</th><th scope="col">变体</th>
       <th scope="col">可售</th></tr></thead><tbody id="stock-body"></tbody></table>
     <p><button type="button" id="stock-save">保存库存</button>
+       <button type="button" class="ghost" id="export-products">导出商品 CSV</button>
        <span class="hint" id="stock-msg"></span></p>
+    <h3>最近库存变更</h3>
+    <table><thead><tr><th scope="col">时间</th><th scope="col">动作</th>
+      <th scope="col">商品/变体</th><th scope="col">数量</th></tr></thead>
+      <tbody id="stock-hist"></tbody></table>
   </section>
 
   <section class="card" id="promo-card">
