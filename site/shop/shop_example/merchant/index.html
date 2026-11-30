@@ -475,6 +475,27 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
           nob.addEventListener("click", function () { decideReturn("rejected"); });
           wrap.appendChild(okb); wrap.appendChild(nob); shipEl.parentNode.appendChild(wrap);
         }
+        if (d.return_state === "approved") {
+          var rbtn = document.createElement("button"); rbtn.type = "button"; rbtn.className = "ghost";
+          rbtn.textContent = "登记退款（按应付）";
+          rbtn.addEventListener("click", function () {
+            var remain = Math.max(0, (parseFloat(d.amount_total) || 0)
+              - (parseFloat(d.refunded_total) || 0));
+            if (remain <= 0) { msg("已全额退款"); return; }
+            var proof = window.prompt("凭据引用（银行流水 / 转账回单号）", "");
+            if (!proof) return;
+            api("/merchant/orders/" + encodeURIComponent(d.order_ref) + "/refund",
+                { method: "POST", body: { amount: String(Math.round(remain * 100) / 100),
+                                          proofRef: proof } })
+              .then(function (pair) {
+                var b = pair[1];
+                if (!b.ok) { err((b.error && b.error.message) || "退款失败"); return; }
+                msg("已登记退款 " + b.data.amount);
+                openOrder(d.order_ref, null);
+              });
+          });
+          shipEl.parentNode.appendChild(rbtn);
+        }
       }
       var lines = $("det-lines");
       lines.textContent = "";
