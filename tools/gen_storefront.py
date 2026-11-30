@@ -156,6 +156,13 @@ background:none;cursor:pointer;flex:0 0 auto;}}
 .reviews textarea,.reviews input{{width:100%;}}
 .review .rev-reply{{color:var(--ink2);background:color-mix(in srgb,var(--rule) 20%,var(--paper));padding:4px 8px;border-radius:2px;}}
 .review .rev-img{{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}}
+.catnav{{margin-top:8px;font-size:13px;color:var(--ink3);}}
+.catnav a{{margin-right:10px;color:var(--accent);}}
+.related-grid{{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;}}
+.related-grid li a{{display:block;text-decoration:none;color:inherit;border:1px solid var(--rule);border-radius:3px;overflow:hidden;}}
+.related-grid img,.related-grid .ph{{width:100%;height:90px;object-fit:cover;display:block;background:color-mix(in srgb,var(--rule) 40%,var(--paper));}}
+.related-grid .rt{{display:block;padding:6px 8px 0;font-size:13px;}}
+.related-grid .rp{{display:block;padding:2px 8px 8px;font-size:12px;color:var(--accent);}}
 .related{{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}}
 .related h2{{font-size:17px;margin:0 0 10px;}}
 .related ul{{list-style:none;margin:0;padding:0;display:grid;
@@ -271,6 +278,9 @@ def _products_section(products: list[dict], api_base: str) -> str:
         'data-cat="">全部</button>'
         '<button type="button" class="chip" id="fav-filter">我的收藏</button>'
         + "".join(chips) + "</div>",
+        '<p class="catnav">类目页：' + "".join(
+            f'<a href="c/{_cat_slug(cat)}/">{_esc(cat)}</a>'
+            for cat in sorted(seen)) + "</p>",
         '<label class="sr-only" for="sort-select">排序</label>',
         '<select id="sort-select" aria-label="排序">'
         '<option value="">默认顺序</option>'
@@ -1376,6 +1386,64 @@ def render(snapshot: dict) -> str:
 
 
 
+def _cat_slug(category: str) -> str:
+    return (str(category or "").strip().encode("utf-8").hex() or "all")
+
+
+def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
+    """类目页：该类在售商品卡片，链到单品页 + ItemList JSON-LD。"""
+    import json as _json
+    theme, _ = _theme_of(snapshot)
+    shop = snapshot.get("shop") or {}
+    profile = snapshot.get("profile") or {}
+    title = ((profile.get("shop_title") or "").strip() if profile.get("available") else "") \
+        or shop.get("title") or "网上商店"
+    tenant = str(snapshot.get("tenant") or "").strip()
+    api_base = str(snapshot.get("api_base") or "").strip()
+    site_base = ""
+    if api_base:
+        from urllib.parse import urlsplit
+        parts = urlsplit(api_base)
+        if parts.scheme and parts.netloc:
+            site_base = f"{parts.scheme}://{parts.netloc}"
+    cards = []
+    ld_items = []
+    for i, p in enumerate(products, start=1):
+        code = _esc(p.get("productId"))
+        img = (p.get("images") or [None])[0]
+        thumb = (f'<img src="{_esc(img)}" alt="" loading="lazy">' if img
+                 else '<span class="ph"></span>')
+        cards.append(f'<li><a href="../../p/{code}/">{thumb}'
+                     f'<span class="rt">{_esc(p.get("title"))}</span>'
+                     f'<span class="rp">{_esc(p.get("unit_price"))} '
+                     f'{_esc(p.get("currency"))}</span></a></li>')
+        ld_items.append({"@type": "ListItem", "position": i,
+                         "item": {"@type": "Product", "name": p.get("title"),
+                                  "offers": {"@type": "Offer",
+                                             "price": str(p.get("unit_price")),
+                                             "priceCurrency": p.get("currency") or "CNY",
+                                             "availability": "https://schema.org/InStock"}}})
+    ld = _json.dumps({"@context": "https://schema.org", "@type": "ItemList",
+                      "itemListElement": ld_items}, ensure_ascii=False).replace("</", "<\\/")
+    ctitle = _esc(category) or "全部商品"
+    return "\n".join([
+        '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<meta name="referrer" content="no-referrer">',
+        f'<title>{ctitle} · {_esc(title)}</title><style>{_css(theme)}</style>',
+        f'<script type="application/ld+json" id="category-jsonld">{ld}</script>',
+        '</head>',
+        f'<body class="preset-{_esc(theme["preset"])}" data-api="{_esc(api_base)}"'
+        f' data-tenant="{_esc(tenant)}"><div class="wrap">',
+        f'<header><h1><a href="/shop/{_esc(tenant)}/">{_esc(title)}</a></h1>'
+        f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
+        f'<h2>{ctitle}</h2>',
+        f'<ul class="related-grid">{"".join(cards)}</ul>',
+        '<div class="note">类目页为静态快照；价格与库存在单品页/店铺页加载时自更新。</div>',
+        '</div></body></html>',
+    ]) + "\n"
+
+
 def _product_ld(p: dict, site_base: str) -> str:
     import json as _json
     stock = p.get("stock")
@@ -1817,7 +1885,19 @@ def main(argv: list[str] | None = None) -> int:
         pdir.mkdir(parents=True, exist_ok=True)
         (pdir / "index.html").write_text(render_product(snapshot, p), encoding="utf-8")
         n_prod += 1
-    print(f"写入 {target}（{len(page)} 字节，{len(snapshot.get('products') or [])} 件商品，单品页 {n_prod}）")
+    # 类目页（change storefront-category-pages）
+    cats: dict[str, list[dict]] = {}
+    for p in snapshot.get("products") or []:
+        cat = str(p.get("category") or "").strip()
+        if cat:
+            cats.setdefault(cat, []).append(p)
+    for cat, items in cats.items():
+        cdir = Path(args.out) / "c" / _cat_slug(cat)
+        cdir.mkdir(parents=True, exist_ok=True)
+        (cdir / "index.html").write_text(render_category(snapshot, cat, items),
+                                         encoding="utf-8")
+    print(f"写入 {target}（{len(page)} 字节，{len(snapshot.get('products') or [])} 件商品，"
+          f"单品页 {n_prod}，类目页 {len(cats)}）")
     return 0
 
 
