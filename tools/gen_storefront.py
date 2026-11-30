@@ -132,6 +132,7 @@ white-space:nowrap;vertical-align:top;}}
 .card .variants .vchip{{margin-top:0;width:auto;font-size:12px;padding:3px 8px;
 border:1px solid var(--rule);border-radius:999px;background:none;color:var(--ink2);cursor:pointer;}}
 .card .variants .vchip.is-sel{{border-color:var(--accent);color:var(--accent);}}
+.card .stock{{display:block;font-size:12px;color:var(--ink3);margin-top:4px;}}
 .card .body{{padding:var(--pad);}}
 .card h2{{font-size:16px;font-weight:600;margin:0 0 4px;}}
 .card .cat{{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}}
@@ -288,9 +289,13 @@ def _products_section(products: list[dict], api_base: str) -> str:
                 + (f' · {_esc(v.get("price"))}' if v.get("price") else "")
                 + '</button>' for v in variants if isinstance(v, dict))
             out.append(f'<div class="variants" aria-label="可选规格">{chips}</div>')
+        pstock = p.get("stock")
         out.append(f'<div class="price">{_esc(p.get("unit_price"))}'
                    f'<small>{_esc(p.get("currency"))}</small></div>'
-                   + (f'<button type="button" data-add="{code}">加入</button>'
+                   + (f'<span class="stock" data-stock>库存 {pstock}</span>'
+                      if pstock is not None else '')
+                   + (f'<button type="button" data-add="{code}"'
+                      + (' disabled>售罄</button>' if pstock == 0 else '>加入</button>')
                       if api_base else '')
                    + '</div>')
         out.append("</article>")
@@ -1031,6 +1036,22 @@ def _page_script() -> str:
           }
           if (priceEl && priceEl.firstChild) priceEl.firstChild.nodeValue = p.unit_price;
           renderContent(c, p);
+          var addBtn = c.querySelector("[data-add]");
+          if (addBtn) {
+            if (p.stock === 0) { addBtn.disabled = true; addBtn.textContent = "售罄"; }
+            else { addBtn.disabled = false; addBtn.textContent = "加入"; }
+          }
+          var stockEl = c.querySelector("[data-stock]");
+          if (p.stock == null) { if (stockEl) stockEl.remove(); }
+          else {
+            if (!stockEl) {
+              stockEl = document.createElement("span");
+              stockEl.className = "stock"; stockEl.setAttribute("data-stock", "");
+              var pe = c.querySelector(".price");
+              if (pe && pe.parentNode) pe.parentNode.insertBefore(stockEl, pe.nextSibling);
+            }
+            stockEl.textContent = "库存 " + p.stock;
+          }
           var byId = {};
           (p.variants || []).forEach(function (v) { byId[v.id] = v; });
           [].slice.call(c.querySelectorAll(".vchip")).forEach(function (chip) {

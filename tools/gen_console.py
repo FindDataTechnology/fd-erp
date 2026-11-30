@@ -234,7 +234,7 @@ SCRIPT = r"""
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -544,6 +544,58 @@ SCRIPT = r"""
     rd.readAsDataURL(file);
   }
 
+  // ---- 库存 ----
+  function loadStock() {
+    var tb = $("stock-body"); if (!tb) return;
+    Promise.all([
+      api("/merchant/stock"),
+      api("/products?limit=500")
+    ]).then(function (pairs) {
+      var smap = (pairs[0][1].ok && pairs[0][1].data.stock) || {};
+      var prods = (pairs[1][1].ok && pairs[1][1].data) || [];
+      tb.textContent = "";
+      function row(code, vid, label) {
+        var tr = document.createElement("tr");
+        var c1 = document.createElement("td"); c1.textContent = code;
+        var c2 = document.createElement("td"); c2.textContent = label || "（基础）";
+        var c3 = document.createElement("td");
+        var inp = document.createElement("input"); inp.type = "number"; inp.min = "0";
+        var key = vid ? code + "::" + vid : code;
+        inp.dataset.code = code; if (vid) inp.dataset.variant = vid;
+        if (smap[key] != null) inp.value = String(smap[key]);
+        inp.placeholder = "不跟踪";
+        c3.appendChild(inp);
+        tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tb.appendChild(tr);
+      }
+      prods.forEach(function (p) {
+        row(p.productId, null, "");
+        (p.variants || []).forEach(function (v) { row(p.productId, v.id, v.label); });
+      });
+    }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { var m = $("stock-msg"); if (m) m.textContent = String(e); } });
+  }
+  function saveStock() {
+    var tb = $("stock-body"), msg = $("stock-msg");
+    if (!tb) return;
+    var items = [];
+    [].slice.call(tb.querySelectorAll("input")).forEach(function (inp) {
+      var v = (inp.value || "").trim();
+      var it = { code: inp.dataset.code };
+      if (inp.dataset.variant) it.variant_id = inp.dataset.variant;
+      if (v === "") { it.qty = null; }
+      else {
+        var n = parseInt(v, 10);
+        if (isNaN(n) || n < 0) return;
+        it.qty = n;
+      }
+      items.push(it);
+    });
+    api("/merchant/stock", { method: "PUT", body: { items: items } }).then(function (pair) {
+      var b = pair[1];
+      if (msg) msg.textContent = b.ok ? "已保存" : ((b.error && b.error.message) || "保存失败");
+      if (b.ok) loadStock();
+    });
+  }
+
   function exportCsv() {
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
@@ -749,6 +801,7 @@ SCRIPT = r"""
   $("cp-create").addEventListener("click", createCoupon);
   $("ct-stage").addEventListener("click", stageContent);
   $("ct-file").addEventListener("change", function () { uploadImage(this.files && this.files[0]); });
+  $("stock-save").addEventListener("click", saveStock);
   $("ch-stage").addEventListener("click", stageChange);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); loadChanges(); } else { show(false); }
 })();
@@ -865,6 +918,15 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <span class="hint" id="ct-upmsg"></span>
     <p><button type="button" id="ct-stage">暂存内容变更</button>
        <span class="hint" id="ct-result"></span></p>
+  </section>
+
+  <section class="card" id="stock-card">
+    <h2>库存</h2>
+    <p class="hint">数字=跟踪可售（下单原子扣减，0=售罄）；留空=不跟踪（未知，仍可售但 unverified）。</p>
+    <table><thead><tr><th scope="col">商品</th><th scope="col">变体</th>
+      <th scope="col">可售</th></tr></thead><tbody id="stock-body"></tbody></table>
+    <p><button type="button" id="stock-save">保存库存</button>
+       <span class="hint" id="stock-msg"></span></p>
   </section>
 
   <section class="card" id="order-detail" hidden>
