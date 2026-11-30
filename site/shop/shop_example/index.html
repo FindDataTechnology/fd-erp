@@ -69,6 +69,7 @@ background:none;cursor:pointer;flex:0 0 auto;}
 .review{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}
 .review .rev-h{margin:0 0 2px;color:var(--accent);}
 .reviews textarea,.reviews input{width:100%;}
+.timeline{margin:8px 0;padding-left:18px;font-size:13px;color:var(--ink2);}
 .review .rev-reply{color:var(--ink2);background:color-mix(in srgb,var(--rule) 20%,var(--paper));padding:4px 8px;border-radius:2px;}
 .qa{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}
 .qa-item{padding:8px 0;border-bottom:1px solid var(--rule);}
@@ -716,6 +717,26 @@ body.preset-market .cat{text-transform:uppercase;}
               }).catch(function () { out.className = "err"; out.textContent = "取消请求失败"; });
           });
           out.appendChild(cb);
+        }
+        if (d.timeline && d.timeline.length) {
+          var tlTitle = document.createElement("p"); tlTitle.className = "hint";
+          tlTitle.textContent = "进度"; out.appendChild(tlTitle);
+          var ul = document.createElement("ul"); ul.className = "timeline";
+          d.timeline.forEach(function (it) {
+            var li = document.createElement("li");
+            var label = ({ "order:proposed": "下单", "order:confirmed": "商家确认",
+                           "order:cancelled": "已取消", payment_received: "已到账",
+                           shipment: "已发货", receipt: "已收货",
+                           return_requested: "申请退货", return_decision: "退货处理",
+                           refund_recorded: "已退款" })[it.kind] || it.kind;
+            var extra = "";
+            if (it.amount) extra += " " + it.amount;
+            if (it.carrier) extra += " " + it.carrier + " " + (it.tracking_no || "");
+            if (it.reason) extra += "：" + it.reason;
+            li.textContent = label + extra;
+            ul.appendChild(li);
+          });
+          out.appendChild(ul);
         }
         var printBtn = document.createElement("button");
         printBtn.type = "button"; printBtn.className = "ghost"; printBtn.textContent = "打印";
