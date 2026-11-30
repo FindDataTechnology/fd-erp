@@ -153,7 +153,8 @@ background:none;cursor:pointer;flex:0 0 auto;}}
 .reviews{{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}}
 .review{{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}}
 .review .rev-h{{margin:0 0 2px;color:var(--accent);}}
-.reviews textarea{{width:100%;}}
+.reviews textarea,.reviews input{{width:100%;}}
+.review .rev-img{{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}}
 .related{{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}}
 .related h2{{font-size:17px;margin:0 0 10px;}}
 .related ul{{list-style:none;margin:0;padding:0;display:grid;
@@ -789,9 +790,10 @@ def _page_script() -> str:
           pend.className = "hint"; pend.textContent = "物流：待发货";
           out.appendChild(pend);
         }
-        if (d.return_state === "requested") {
+        if (d.return_state === "requested" || d.return_state === "approved" || d.return_state === "rejected") {
           var rr = document.createElement("p"); rr.className = "hint";
-          rr.textContent = "退货申请已提交" + (d.return_reason ? "：" + d.return_reason : "");
+          var label = { requested: "退货申请已提交", approved: "退货已批准", rejected: "退货已驳回" }[d.return_state];
+          rr.textContent = label + (d.return_reason ? "：" + d.return_reason : "");
           out.appendChild(rr);
         } else if (d.payment_state === "received" && d.status !== "cancelled") {
           var rb = document.createElement("button"); rb.type = "button";
@@ -1590,6 +1592,11 @@ def render_product(snapshot: dict, p: dict) -> str:
           h.textContent = "★".repeat(it.rating) + " " + String(it.created_at).slice(0, 10);
           d.appendChild(h);
           if (it.text) { var p = document.createElement("p"); p.textContent = it.text; d.appendChild(p); }
+          if (it.image) {
+            var im = document.createElement("img"); im.src = it.image; im.alt = "";
+            im.loading = "lazy"; im.className = "rev-img"; im.referrerPolicy = "no-referrer";
+            d.appendChild(im);
+          }
           box.appendChild(d);
         });
       }).catch(function () {});
@@ -1604,11 +1611,12 @@ def render_product(snapshot: dict, p: dict) -> str:
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
           + encodeURIComponent(code) + "/reviews", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ rating: rating, text: text })
+      body: JSON.stringify({ rating: rating, text: text, image: (($("pv-rev-img") || {}).value || "").trim() })
     }).then(function (r) { return r.json(); }).then(function (b) {
       if (!b.ok) { if (msg) msg.textContent = (b.error && b.error.message) || "提交失败"; return; }
       if (msg) msg.textContent = "已提交，谢谢！";
       if ($("pv-rev-t")) $("pv-rev-t").value = "";
+      if ($("pv-rev-img")) $("pv-rev-img").value = "";
       loadReviews();
     }).catch(function () { if (msg) msg.textContent = "网络错误"; });
   });
@@ -1696,6 +1704,8 @@ def render_product(snapshot: dict, p: dict) -> str:
         '<option>2</option><option>1</option></select>'
         '<label for="pv-rev-t">评价（可选）</label>'
         '<textarea id="pv-rev-t" rows="2" maxlength="500"></textarea>'
+        '<label for="pv-rev-img">图片 URL（可选）</label>'
+        '<input id="pv-rev-img" placeholder="https://… 或 /shop-api/…">'
         '<button type="submit">提交评价</button>'
         '<div id="pv-rev-msg" class="hint"></div></form></section>',
         rel_html,
