@@ -148,6 +148,7 @@ background:none;cursor:pointer;flex:0 0 auto;}}
 .gallery .thumb img{{width:100%;height:100%;object-fit:cover;display:block;}}
 .crumb{{margin:10px 0;font-size:13px;color:var(--ink3);}}
 .pdetail{{margin-top:20px;}} .pdetail h2{{font-size:22px;}}
+.bundle{{margin:8px 0 0;font-size:13px;color:var(--ink2);}}
 .stock{{font-size:13px;color:var(--ink3);margin-top:6px;}}
 .announce{{margin:10px 0;padding:8px 12px;background:color-mix(in srgb,var(--accent) 10%,var(--paper));border-left:3px solid var(--accent);font-size:14px;}}
 .promo-hint{{margin:10px 0;padding:8px 12px;border:1px solid var(--accent);border-radius:3px;color:var(--accent);font-size:13px;}}
@@ -1639,6 +1640,14 @@ def render_product(snapshot: dict, p: dict) -> str:
         variant_sel = ('<label for="pv-variant">规格</label>'
                        f'<select id="pv-variant">{opts}</select>')
 
+    comps = [c for c in (p.get("components") or []) if isinstance(c, dict)]
+    comps_html = ""
+    if comps:
+        title_by = {str(x.get("productId")): str(x.get("title"))
+                    for x in (snapshot.get("products") or [])}
+        parts = "、".join(f'{_esc(title_by.get(str(c.get("product_code")), c.get("product_code")))}×{_esc(c.get("qty"))}'
+                         for c in comps)
+        comps_html = f'<p class="bundle">套餐包含：{parts}</p>'
     stock_line = f'<p class="stock" id="pv-stock">库存 {stock}</p>' if stock is not None else ""
     sold_out = (stock == 0)
     form = ("" if sold_out else f"""
@@ -2006,6 +2015,7 @@ def render_product(snapshot: dict, p: dict) -> str:
          f'（{p["rating"]["count"]} 条评价）</span>' if (p.get('rating') or {}).get('count') else ''),
         (f'<div class="desc">{desc_html}</div>' if desc_html else ""),
         specs_html,
+        comps_html,
         f'<div class="price" id="pv-price">{_esc(p.get("unit_price"))} '
         f'<small>{_esc(p.get("currency"))}</small></div>',
         stock_line,
