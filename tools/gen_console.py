@@ -33,6 +33,7 @@ font:inherit;font-size:14px;background:var(--paper);color:var(--ink)}
 button{padding:8px 14px;border:1px solid var(--accent);border-radius:2px;background:var(--accent);
 color:var(--paper);font:inherit;font-size:14px;cursor:pointer}
 button.ghost{background:transparent;color:var(--accent)}
+.timeline{margin:6px 0 0;padding-left:18px;font-size:12px;color:#5a524a}
 .low{background:#fff7e0}
 button.linklike,.linklike{background:none;border:0;padding:0;color:var(--accent);
 text-decoration:underline;font-size:13px;cursor:pointer}
@@ -212,6 +213,19 @@ SCRIPT = r"""
         var st2 = d.shipment
           ? "物流：" + (d.shipment.carrier || "") + " · " + (d.shipment.tracking_no || "")
           : (d.status === "confirmed" ? "物流：待发货" : "物流：确认后可发货");
+        if (Array.isArray(d.timeline) && d.timeline.length) {
+          var tl = document.createElement("ul"); tl.className = "timeline";
+          d.timeline.forEach(function (it) {
+            var li = document.createElement("li");
+            li.textContent = it.kind + " · " + (it.status || "") +
+              (it.by ? " · " + it.by : "") +
+              (it.amount ? " · " + it.amount : "") +
+              (it.carrier ? " · " + it.carrier + " " + (it.tracking_no || "") : "") +
+              (it.reason ? " · " + it.reason : "");
+            tl.appendChild(li);
+          });
+          shipEl.parentNode.appendChild(tl);
+        }
         if (d.receipt_state === "received") st2 += " · 买家已收货";
         if (d.return_state === "requested") st2 += " · 退货申请：" + (d.return_reason || "");
         if (d.return_state === "approved") st2 += " · 退货已批准" + (d.return_reason ? "：" + d.return_reason : "");
