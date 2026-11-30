@@ -119,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
              "description_html": p.get("description_html") or "",
              "specs": p.get("specs") or {},
              "variants": p.get("variants") or [],
+             "components": p.get("components") or [],
              "stock": p.get("stock"),
              "rating": p.get("rating"),
              "unit_price": p.get("unit_price"), "currency": p.get("currency"),
