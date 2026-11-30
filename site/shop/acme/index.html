@@ -1,9 +1,10 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="示例商店 · 3 件在售商品（数据期 2026-11-29）">
+<meta name="description" content="示例商店 · 3 件在售商品（数据期 2026-11-30）">
 <meta property="og:title" content="示例商店">
-<meta property="og:description" content="示例商店 · 3 件在售商品（数据期 2026-11-29）">
+<meta property="og:description" content="示例商店 · 3 件在售商品（数据期 2026-11-30）">
+<meta property="og:image" content="https://erp.finddatatech.cloud/shop-api/shop/acme/assets/SKU-DEMO-001.svg">
 <link rel="alternate" type="application/json" href="/.well-known/acp.json">
 <title>示例商店</title><style>
 :root{--paper:#f4efe3;--ink:#1f1a16;--ink2:#4a453f;
@@ -28,8 +29,23 @@ h1{font-size:28px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
 gap:var(--gap);}
 .card{border:1px solid var(--rule);border-radius:3px;background:color-mix(in srgb,var(--paper) 55%,#fff);
 overflow:hidden;}
-.card img{width:100%;height:170px;object-fit:cover;display:block;
+.card .gallery .main{width:100%;height:170px;object-fit:cover;display:block;
 background:color-mix(in srgb,var(--rule) 60%,var(--paper));}
+.card .gallery .ph{height:170px;background:color-mix(in srgb,var(--rule) 40%,var(--paper));
+display:flex;align-items:center;justify-content:center;}
+.card .gallery .ph::after{content:"暂无图片";color:var(--ink3);font-size:13px;}
+.card .thumbs{display:flex;gap:6px;padding:6px;overflow-x:auto;}
+.card .thumb{margin:0;width:44px;height:44px;padding:0;border:1px solid var(--rule);
+border-radius:2px;background:none;cursor:pointer;flex:0 0 auto;}
+.card .thumb img{width:100%;height:100%;object-fit:cover;display:block;border:0;}
+.card .desc{margin:8px 0 0;color:var(--ink2);font-size:13px;line-height:1.5;}
+.card table.specs{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;}
+.card table.specs th{text-align:left;color:var(--ink3);font-weight:400;padding:3px 8px 3px 0;
+white-space:nowrap;vertical-align:top;}
+.card table.specs td{color:var(--ink2);padding:3px 0;}
+.card .variants{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.card .vchip{font-size:12px;padding:3px 8px;border:1px solid var(--rule);border-radius:999px;
+color:var(--ink2);}
 .card .body{padding:var(--pad);}
 .card h2{font-size:16px;font-weight:600;margin:0 0 4px;}
 .card .cat{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}
@@ -116,7 +132,7 @@ body.preset-market .cat{text-transform:uppercase;}
 <body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="acme"><a class="skip" href="#order-form">跳到主内容</a><div class="wrap">
 <header>
 <h1>示例商店</h1>
-<div class="sub"></div><span class="sub">数据期 2026-11-29</span>
+<div class="sub"></div><span class="sub">数据期 2026-11-30</span>
 </header>
 <noscript><style>.js-only{display:none}</style><p class="note">本页需要启用脚本才能加入购物车、提交订单与查询订单；当前仍可查看商品与价格。请开启脚本后重试。</p></noscript>
 <div class="tools" id="filter-bar">
@@ -126,13 +142,27 @@ body.preset-market .cat{text-transform:uppercase;}
 </div>
 <div class="grid" id="product-grid">
 <article class="card" data-product="SKU-DEMO-001" data-name="矿泉水 550ml" data-category="饮品" data-price="128" data-currency="CNY">
-<div class="body"><h2>矿泉水 550ml</h2><span class="cat">饮品</span><div class="price">128<small>CNY</small></div><button type="button" data-add="SKU-DEMO-001">加入</button></div>
+<div class="gallery"><img class="main" src="/shop-api/shop/acme/assets/SKU-DEMO-001.svg" alt="矿泉水 550ml" loading="lazy"></div>
+<div class="body"><h2>矿泉水 550ml</h2><span class="cat">饮品</span>
+<p class="desc">取自深层岩泉，瓶身 550ml，整箱更划算。开盖即饮，冷藏风味更佳。</p>
+<table class="specs"><tbody><tr><th scope="row">净含量</th><td>550ml</td></tr><tr><th scope="row">水源</th><td>天然矿泉水</td></tr><tr><th scope="row">保质期</th><td>18 个月</td></tr></tbody></table>
+<div class="variants" aria-label="可选规格"><span class="vchip">单瓶 · 2.50</span><span class="vchip">整箱 24 瓶 · 56.00</span></div>
+<div class="price">128<small>CNY</small></div><button type="button" data-add="SKU-DEMO-001">加入</button></div>
 </article>
 <article class="card" data-product="SKU-DEMO-002" data-name="苏打水 380ml" data-category="饮品" data-price="66" data-currency="CNY">
-<div class="body"><h2>苏打水 380ml</h2><span class="cat">饮品</span><div class="price">66<small>CNY</small></div><button type="button" data-add="SKU-DEMO-002">加入</button></div>
+<div class="gallery"><img class="main" src="/shop-api/shop/acme/assets/SKU-DEMO-002.svg" alt="苏打水 380ml" loading="lazy"></div>
+<div class="body"><h2>苏打水 380ml</h2><span class="cat">饮品</span>
+<p class="desc">零糖苏打水，气泡细腻，佐餐解腻。</p>
+<table class="specs"><tbody><tr><th scope="row">净含量</th><td>380ml</td></tr><tr><th scope="row">口味</th><td>原味</td></tr><tr><th scope="row">保质期</th><td>12 个月</td></tr></tbody></table>
+<div class="variants" aria-label="可选规格"><span class="vchip">单瓶 · 3.20</span></div>
+<div class="price">66<small>CNY</small></div><button type="button" data-add="SKU-DEMO-002">加入</button></div>
 </article>
 <article class="card" data-product="SKU-DEMO-003" data-name="纸杯 200 只" data-category="耗材" data-price="299" data-currency="CNY">
-<div class="body"><h2>纸杯 200 只</h2><span class="cat">耗材</span><div class="price">299<small>CNY</small></div><button type="button" data-add="SKU-DEMO-003">加入</button></div>
+<div class="gallery"><img class="main" src="/shop-api/shop/acme/assets/SKU-DEMO-003.svg" alt="纸杯 200 只" loading="lazy"></div>
+<div class="body"><h2>纸杯 200 只</h2><span class="cat">耗材</span>
+<p class="desc">加厚双层纸杯，200 只装，冷热皆宜。</p>
+<table class="specs"><tbody><tr><th scope="row">数量</th><td>200 只/包</td></tr><tr><th scope="row">材质</th><td>食品级原纸</td></tr><tr><th scope="row">容量</th><td>250ml</td></tr></tbody></table>
+<div class="price">299<small>CNY</small></div><button type="button" data-add="SKU-DEMO-003">加入</button></div>
 </article>
 </div>
 <p class="empty" id="filter-empty" hidden>无匹配商品。<button type="button" id="filter-clear" class="linklike">清除筛选</button></p>
@@ -196,6 +226,27 @@ body.preset-market .cat{text-transform:uppercase;}
   var $ = function (id) { return document.getElementById(id); };
   var REF_RE = /^SO-[0-9A-F]{10}$/;
   var QTY_MAX = 999;
+
+  // ---- 转化事件（无 cookie：仅短期随机会话号，用于漏斗去重）----
+  function newSession() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+  var SESSION = newSession();
+  function track(kind, extra) {
+    if (!API || !tenant) return;
+    try {
+      var body = { kind: kind, session: SESSION };
+      if (extra && extra.productId) body.productId = extra.productId;
+      if (extra && extra.orderRef) body.orderRef = extra.orderRef;
+      fetch(API + "/shop/" + encodeURIComponent(tenant) + "/events", {
+        method: "POST", keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body)
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  track("page_view");
 
   function storeKey(kind) { return "shop:" + tenant + ":" + kind + ":v1"; }
   function readStore(kind) {
@@ -318,7 +369,23 @@ body.preset-market .cat{text-transform:uppercase;}
     if (hit) { hit.qty = Math.min(QTY_MAX, hit.qty + 1); }
     else { cart.push({ productId: id, qty: 1 }); }
     persistCart(); renderCart();
+    track("cart_add", { productId: id });
   }
+  // 相册缩略图：点缩略图换主图（纯前端，无网络）
+  [].slice.call(document.querySelectorAll(".card .thumbs")).forEach(function (box) {
+    var main = box.closest(".gallery").querySelector(".main");
+    [].slice.call(box.querySelectorAll(".thumb")).forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (main) main.src = b.getAttribute("data-src");
+      });
+    });
+  });
+  // 商品查看：点卡片即记一次（无 cookie，仅本会话）
+  [].slice.call(document.querySelectorAll("#product-grid .card")).forEach(function (c) {
+    c.addEventListener("click", function () {
+      track("product_view", { productId: c.dataset.product });
+    });
+  });
   [].slice.call(document.querySelectorAll("[data-add]")).forEach(function (btn) {
     btn.addEventListener("click", function () { addToCart(btn.getAttribute("data-add")); });
   });
@@ -408,6 +475,18 @@ body.preset-market .cat{text-transform:uppercase;}
           (d.refunded_total && d.refunded_total !== "0"
             ? "；已退款 " + d.refunded_total + " " + d.currency : "");
         out.appendChild(head);
+        if (d.shipment) {
+          var ship = document.createElement("p");
+          ship.className = "hint";
+          ship.textContent = "物流：" + (d.shipment.carrier || "承运商") + " · 运单号 " +
+            (d.shipment.tracking_no || "") +
+            (d.shipment.shipped_at ? "（" + String(d.shipment.shipped_at).slice(0, 10) + " 发出）" : "");
+          out.appendChild(ship);
+        } else if (d.status === "confirmed") {
+          var pend = document.createElement("p");
+          pend.className = "hint"; pend.textContent = "物流：待发货";
+          out.appendChild(pend);
+        }
         if (d.lines && d.lines.length) {
           var table = document.createElement("table");
           table.className = "olines";
@@ -463,6 +542,7 @@ body.preset-market .cat{text-transform:uppercase;}
       orderOut.className = "err"; orderOut.textContent = "本页未配置店面接口地址，无法提交订单。";
       return;
     }
+    track("checkout_start");
     var submit = $("order-submit");
     submit.disabled = true; orderOut.className = ""; orderOut.textContent = "提交中…";
     var idem = "web-" + Date.now() + "-" + Math.random().toString(36).slice(2);
@@ -471,6 +551,7 @@ body.preset-market .cat{text-transform:uppercase;}
       headers: { "content-type": "application/json", "idempotency-key": idem },
       body: JSON.stringify({
         lines: lines,
+        session: SESSION,
         shipTo: {
           name: (($("ship-name") || {}).value || "").trim(),
           phone: (($("ship-phone") || {}).value || "").trim(),
