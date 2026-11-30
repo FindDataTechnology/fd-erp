@@ -814,7 +814,8 @@ def _page_script() -> str:
               (d.status === "confirmed" ? "，已确认履约" : "，待商家确认")) +
           "；金额 " + d.amount_total + " " + d.currency +
           (d.refunded_total && d.refunded_total !== "0"
-            ? "；已退款 " + d.refunded_total + " " + d.currency : "");
+            ? "；已退款 " + d.refunded_total + " " + d.currency +
+              (d.refund_state === "refunded" ? "（全额）" : "（部分）") : "");
         out.appendChild(head);
         if (d.shipment) {
           var ship = document.createElement("p");
