@@ -176,8 +176,51 @@ body.preset-market .price{font-family:var(--serif);font-size:30px;letter-spacing
 body.preset-market .cat{text-transform:uppercase;}
 </style>
 </head>
-<body class="preset-wholesale"><div class="wrap">
+<body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="shop_example"><div class="wrap">
 <header><h1><a href="/shop/shop_example/">第二家店</a></h1><div class="sub"><a href="/shop/shop_example/">← 返回店铺</a></div></header>
 <h2>配送说明</h2>
 <div class="pdetail"><div class="desc"><p>满 99 包邮，48 小时内发出</p></div></div>
+
+<script>
+(function () {
+  var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
+  var PRESETS = { "wholesale": 1, "corner-shop": 1, "market": 1 };
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  var FONTS = {
+    serif: '"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif',
+    sans: 'system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
+  };
+  var DENS = { comfortable: { gap: "22px", pad: "16px 18px 20px" },
+               compact: { gap: "14px", pad: "14px 14px 16px" } };
+  function applyTheme(t) {
+    if (!t || !PRESETS[t.preset] || !t.tokens || !HEX.test(t.tokens.paper || "") ||
+        !HEX.test(t.tokens.ink || "") || !HEX.test(t.tokens.accent || "") ||
+        !FONTS[t.tokens.font] || !DENS[t.tokens.density]) return;
+    var root = document.documentElement.style;
+    root.setProperty("--paper", t.tokens.paper);
+    root.setProperty("--ink", t.tokens.ink);
+    root.setProperty("--accent", t.tokens.accent);
+    root.setProperty("--font-body", FONTS[t.tokens.font]);
+    root.setProperty("--gap", DENS[t.tokens.density].gap);
+    root.setProperty("--pad", DENS[t.tokens.density].pad);
+    document.body.className = "preset-" + t.preset;
+  }
+  if (!API || !tenant) return;
+  fetch(API + "/shop/" + encodeURIComponent(tenant) + "/storefront-profile", { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (b) {
+      var d = (b && b.data) || {};
+      var h1 = document.querySelector("header h1 a") || document.querySelector("header h1");
+      var old = h1 ? h1.textContent : "";
+      if (h1 && d.shop_title) {
+        h1.textContent = d.shop_title;
+        if (old && document.title.indexOf(old) !== -1) {
+          document.title = document.title.split(old).join(d.shop_title);
+        }
+      }
+      if (d.theme) applyTheme(d.theme);
+    }).catch(function () {});
+})();
+</script>
 </div></body></html>

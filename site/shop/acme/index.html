@@ -351,6 +351,7 @@ body.preset-market .cat{text-transform:uppercase;}
       category: c.dataset.category || "",
       price: c.dataset.price || "",
       currency: c.dataset.currency || "",
+      soldOut: c.dataset.stock === "0",
       variants: {}
     };
     [].slice.call(c.querySelectorAll(".vchip")).forEach(function (v) {
@@ -443,6 +444,13 @@ body.preset-market .cat{text-transform:uppercase;}
     if (mode === "price_asc") list.sort(function (a, b) { return parseFloat(a.dataset.price) - parseFloat(b.dataset.price); });
     else if (mode === "price_desc") list.sort(function (a, b) { return parseFloat(b.dataset.price) - parseFloat(a.dataset.price); });
     else if (mode === "title") list.sort(function (a, b) { return String(a.dataset.name).localeCompare(String(b.dataset.name), "zh"); });
+    else if (mode === "sales") list.sort(function (a, b) { return (parseFloat(b.dataset.sales) || 0) - (parseFloat(a.dataset.sales) || 0); });
+    else if (mode === "rating") list.sort(function (a, b) {
+      var ra = a.dataset.rating, rb = b.dataset.rating;   // 无评价在后
+      if (ra == null) return rb == null ? 0 : 1;
+      if (rb == null) return -1;
+      return parseFloat(rb) - parseFloat(ra);
+    });
     list.forEach(function (c) { grid.appendChild(c); });
     applyFilter();
   });
@@ -510,15 +518,18 @@ body.preset-market .cat{text-transform:uppercase;}
     if (cartTotal) {
       if (!cart.length) { cartTotal.hidden = true; cartTotal.textContent = ""; }
       else {
-        var sum = 0, cur = "";
+        // 按币种分列：不同币种不可相加，也绝不拿最后一行的币种标注混合合计。
+        var sums = {}, order = [];
         cart.forEach(function (l) {
           var it = catalog[l.id];
-          sum += (parseFloat(linePrice(l.id, l.vid)) || 0) * l.qty;
-          cur = (it && it.currency) || cur;
+          var cur = (it && it.currency) || "";
+          if (!(cur in sums)) { sums[cur] = 0; order.push(cur); }
+          sums[cur] += (parseFloat(linePrice(l.id, l.vid)) || 0) * l.qty;
         });
         cartTotal.hidden = false;
-        cartTotal.textContent = "合计约 " + (Math.round(sum * 100) / 100) + " " + cur +
-          "（金额以下单结果为准）";
+        cartTotal.textContent = "合计约 " + order.map(function (cur) {
+          return (Math.round(sums[cur] * 100) / 100) + " " + cur;
+        }).join(" + ") + "（金额以下单结果为准）";
       }
     }
   }
@@ -661,6 +672,20 @@ body.preset-market .cat{text-transform:uppercase;}
             ? "；已退款 " + d.refunded_total + " " + d.currency +
               (d.refund_state === "refunded" ? "（全额）" : "（部分）") : "");
         out.appendChild(head);
+        if (d.tracking_events && d.tracking_events.length) {
+          var ttl = document.createElement("p"); ttl.className = "hint";
+          ttl.textContent = "物流轨迹"; out.appendChild(ttl);
+          var tul = document.createElement("ul"); tul.className = "timeline";
+          d.tracking_events.forEach(function (ev) {
+            var li = document.createElement("li");
+            li.textContent = [ev.time, ev.status, ev.desc].filter(Boolean).join(" · ");
+            tul.appendChild(li);
+          });
+          out.appendChild(tul);
+        } else if (d.tracking_state === "unavailable") {
+          var tu = document.createElement("p"); tu.className = "hint";
+          tu.textContent = "物流轨迹暂不可得（稍后可再查）。"; out.appendChild(tu);
+        }
         if (d.shipment) {
           var ship = document.createElement("p");
           ship.className = "hint";
@@ -931,7 +956,8 @@ body.preset-market .cat{text-transform:uppercase;}
         }
         if (d.theme) applyTheme(d.theme);
         var an = document.getElementById("shop-announce");
-        if (an && (d.announcement || d.hours)) {
+        // 运费说明独立：只要设了运费/包邮门槛就展示，不依赖公告或营业时间。
+        if (an) {
           var parts = [];
           if (d.hours) {
             var wd = ["日","一","二","三","四","五","六"];
@@ -943,7 +969,7 @@ body.preset-market .cat{text-transform:uppercase;}
             parts.push("运费 " + d.shipping_fee + " 元" +
               (d.free_shipping_over ? "，满 " + d.free_shipping_over + " 包邮" : ""));
           }
-          an.textContent = parts.join(" · "); an.hidden = false;
+          if (parts.length) { an.textContent = parts.join(" · "); an.hidden = false; }
         }
         if (d.open === false) {
           var f = document.getElementById("order-form"); if (f) f.innerHTML = "<strong>本店暂停接单</strong>";
@@ -981,6 +1007,8 @@ body.preset-market .cat{text-transform:uppercase;}
 
   // ---- 加载时以 live 读面自更新（价格/变体/可售/下架）----
   // 静态产物只是外壳：价格准确性不依赖发布。失败保留快照并标注，不清页。
+  // 售罄谓词与首屏/下拉/整页同一口径：sellable===false || stock===0。
+  function soldOut(stock, sellable) { return sellable === false || stock === 0; }
   function markStale() {
     var n = document.getElementById("stale-note");
     if (n) n.hidden = false;
@@ -992,11 +1020,13 @@ body.preset-market .cat{text-transform:uppercase;}
     [].slice.call(document.querySelectorAll("#product-grid .card")).forEach(function (c, i) {
       var pid = c.dataset.product, it = catalog[pid];
       if (!it) return;
+      var sold = it.soldOut === true;
       items.push({ "@type": "ListItem", "position": i + 1,
         "item": { "@type": "Product", "name": it.name,
           "offers": { "@type": "Offer", "price": linePrice(pid, ""),
             "priceCurrency": it.currency || "CNY",
-            "availability": "https://schema.org/InStock" } } });
+            "availability": sold ? "https://schema.org/OutOfStock"
+                                 : "https://schema.org/InStock" } } });
     });
     el.textContent = JSON.stringify({ "@context": "https://schema.org",
       "@type": "ItemList", "itemListElement": items });
@@ -1066,8 +1096,8 @@ body.preset-market .cat{text-transform:uppercase;}
         b.dataset.product = card.dataset.product; b.dataset.variant = v.id || "";
         b.dataset.vprice = (v.price != null ? String(v.price) : "");
         b.dataset.vlabel = v.label || v.id || "";
-        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "") + (v.stock === 0 ? " · 售罄" : "");
-        if (v.sellable === false || v.stock === 0) { b.disabled = true; b.style.opacity = ".45"; }
+        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "") + (soldOut(v.stock, v.sellable) ? " · 售罄" : "");
+        if (soldOut(v.stock, v.sellable)) { b.disabled = true; b.style.opacity = ".45"; }
         vbox.appendChild(b);
       });
       bindVariantChips(card);
@@ -1095,9 +1125,10 @@ body.preset-market .cat{text-transform:uppercase;}
           renderContent(c, p);
           var addBtn = c.querySelector("[data-add]");
           if (addBtn) {
-            if (p.stock === 0) { addBtn.disabled = true; addBtn.textContent = "售罄"; }
+            if (soldOut(p.stock, p.sellable)) { addBtn.disabled = true; addBtn.textContent = "售罄"; }
             else { addBtn.disabled = false; addBtn.textContent = "加入"; }
           }
+          c.dataset.stock = (p.stock == null ? "" : String(p.stock));
           var stockEl = c.querySelector("[data-stock]");
           if (p.stock == null) { if (stockEl) stockEl.remove(); }
           else {
@@ -1115,17 +1146,21 @@ body.preset-market .cat{text-transform:uppercase;}
             var v = byId[chip.dataset.variant];
             if (!v) { chip.remove(); return; }
             if (v.price != null) chip.dataset.vprice = String(v.price);
-            chip.disabled = v.sellable === false;
-            chip.style.opacity = v.sellable === false ? ".45" : "";
+            var gone = soldOut(v.stock, v.sellable);
+            chip.disabled = gone;
+            chip.style.opacity = gone ? ".45" : "";
           });
           if (catalog[pid]) {
             catalog[pid].name = p.title || catalog[pid].name;
             catalog[pid].price = p.unit_price;
             catalog[pid].currency = p.currency || catalog[pid].currency;
+            catalog[pid].soldOut = soldOut(p.stock, p.sellable);
             (p.variants || []).forEach(function (v) {
               catalog[pid].variants[v.id] = { label: v.label, price: v.price || "" };
             });
           }
+          if (p.rating && p.rating.avg != null) c.dataset.rating = String(p.rating.avg);
+          if (p.sales != null) c.dataset.sales = String(p.sales);
         });
         cards = cards.filter(function (c) { return !!c.parentNode; });
         persistCart(); renderCart(); applyFilter(); rebuildJsonLd();

@@ -170,7 +170,7 @@ body.preset-market .card{border-top:6px solid var(--accent);border-radius:2px;}
 body.preset-market .card h2{font-family:var(--serif);font-size:19px;}
 body.preset-market .price{font-family:var(--serif);font-size:30px;letter-spacing:-.01em;}
 body.preset-market .cat{text-transform:uppercase;}
-</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "苏打水 380ml", "image": [], "description": "", "offers": {"@type": "Offer", "price": "66", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="shop_example" data-product="SKU-SHOP-002"><div class="wrap"><header><h1><a href="/shop/shop_example/">第二家店</a></h1><div class="sub"><a href="/shop/shop_example/">← 返回店铺</a></div></header><div class="crumb"><a href="/shop/shop_example/">店铺</a> / <a href="/shop/shop_example/c/e9a5aee59381/">饮品</a> / 苏打水 380ml</div><div class="gallery"><div class="ph" aria-hidden="true"></div></div><div class="promo-hint" id="pv-promos" hidden></div><div class="announce" id="pv-announce" hidden></div><section class="pdetail"><h2>苏打水 380ml</h2><button type="button" class="fav" id="pv-fav" data-fav="SKU-SHOP-002">收藏</button><button type="button" class="fav" id="pv-share">分享</button><span class="rating" id="pv-rating">4.67（3 条评价）</span><div class="price" id="pv-price">66 <small>CNY</small></div><p class="stock" id="pv-stock">库存 4</p></section>
+</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "苏打水 380ml", "image": [], "description": "", "offers": {"@type": "Offer", "price": "66", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="shop_example" data-product="SKU-SHOP-002"><div class="wrap"><header><h1><a href="/shop/shop_example/">第二家店</a></h1><div class="sub"><a href="/shop/shop_example/">← 返回店铺</a></div></header><div class="crumb"><a href="/shop/shop_example/">店铺</a> / <a href="/shop/shop_example/c/e9a5aee59381/">饮品</a> / 苏打水 380ml</div><div class="gallery"><div class="ph" aria-hidden="true"></div></div><div class="promo-hint" id="pv-promos" hidden></div><div class="announce" id="pv-announce" hidden></div><section class="pdetail"><h2>苏打水 380ml</h2><button type="button" class="fav" id="pv-fav" data-fav="SKU-SHOP-002">收藏</button><button type="button" class="fav" id="pv-share">分享</button><span class="rating" id="pv-rating">★ 4.67（3）</span><div class="price" id="pv-price">66 <small>CNY</small></div><p class="stock" id="pv-stock">库存 4</p></section>
 <form class="order" id="pv-form">
   <h2>立即下单</h2>
   <div class="hint">预付单：钱进本店自有账户，平台不经手资金；金额以服务端为准。</div>
@@ -206,13 +206,30 @@ body.preset-market .cat{text-transform:uppercase;}
         headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).catch(function(){}); } catch (e) {}
   }
   track("product_view", { productId: code });
+  // 售罄判定与首屏同一口径。
+  function pSold(stock, sellable) { return sellable === false || stock === 0; }
+  // 读面失败：保留快照购买区并标注「缓存快照」，不清空（storefront-live-refresh）。
+  function markProductStale() {
+    var n = document.getElementById("pv-stale");
+    if (n) { n.hidden = false; return; }
+    n = document.createElement("p"); n.id = "pv-stale"; n.className = "hint";
+    n.textContent = "当前显示的是缓存快照，可能不是最新价格；以下单结果为准。";
+    var form = document.getElementById("pv-form");
+    if (form && form.parentNode) { form.parentNode.insertBefore(n, form); }
+    else { var pd = document.querySelector(".pdetail"); if (pd) pd.appendChild(n); }
+  }
   // 自更新：价格/库存/售罄/下架
   if (API && tenant && code) {
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/" + encodeURIComponent(code),
           { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (r.status === 404) { var pe = $("pv-form"); if (pe) pe.innerHTML = "<strong>已下架或不可售</strong>"; return null; }
+        if (!r.ok) { markProductStale(); return null; }
+        return r.json();
+      })
       .then(function (body) {
-        if (!body || !body.ok) { var pe = $("pv-form"); if (pe) pe.innerHTML = "<strong>已下架或不可售</strong>"; return; }
+        if (!body) return;
+        if (!body.ok) { markProductStale(); return; }
         var d = body.data, st = $("pv-stock");
         var priceEl = $("pv-price"); if (priceEl) priceEl.textContent = d.unit_price + " " + d.currency;
         var dent = document.querySelector(".pdetail");
@@ -272,14 +289,14 @@ body.preset-market .cat{text-transform:uppercase;}
           (d.variants || []).forEach(function (v) {
             var o = document.createElement("option"); o.value = v.id || "";
             if (v.price != null) o.setAttribute("data-price", v.price);
-            if (v.sellable === false) o.disabled = true;
+            if (pSold(v.stock, v.sellable)) o.disabled = true;
             o.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "");
             sel2.appendChild(o);
           });
         }
         if (st) { if (d.stock == null) { st.hidden = true; } else { st.hidden = false; st.textContent = "库存 " + d.stock; } }
         if (d.stock === 0 && form) { form.innerHTML = "<strong>已售罄</strong>"; }
-      }).catch(function () {});
+      }).catch(function () { markProductStale(); });
   }
   if (form) form.addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -489,5 +506,47 @@ body.preset-market .cat{text-transform:uppercase;}
     }).catch(function () { if (msg) msg.textContent = "网络错误"; });
   });
   loadPromos(); loadReviews(); loadShop(); loadQuestions();
+})();
+</script>
+<script>
+(function () {
+  var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
+  var PRESETS = { "wholesale": 1, "corner-shop": 1, "market": 1 };
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  var FONTS = {
+    serif: '"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif',
+    sans: 'system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
+  };
+  var DENS = { comfortable: { gap: "22px", pad: "16px 18px 20px" },
+               compact: { gap: "14px", pad: "14px 14px 16px" } };
+  function applyTheme(t) {
+    if (!t || !PRESETS[t.preset] || !t.tokens || !HEX.test(t.tokens.paper || "") ||
+        !HEX.test(t.tokens.ink || "") || !HEX.test(t.tokens.accent || "") ||
+        !FONTS[t.tokens.font] || !DENS[t.tokens.density]) return;
+    var root = document.documentElement.style;
+    root.setProperty("--paper", t.tokens.paper);
+    root.setProperty("--ink", t.tokens.ink);
+    root.setProperty("--accent", t.tokens.accent);
+    root.setProperty("--font-body", FONTS[t.tokens.font]);
+    root.setProperty("--gap", DENS[t.tokens.density].gap);
+    root.setProperty("--pad", DENS[t.tokens.density].pad);
+    document.body.className = "preset-" + t.preset;
+  }
+  if (!API || !tenant) return;
+  fetch(API + "/shop/" + encodeURIComponent(tenant) + "/storefront-profile", { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (b) {
+      var d = (b && b.data) || {};
+      var h1 = document.querySelector("header h1 a") || document.querySelector("header h1");
+      var old = h1 ? h1.textContent : "";
+      if (h1 && d.shop_title) {
+        h1.textContent = d.shop_title;
+        if (old && document.title.indexOf(old) !== -1) {
+          document.title = document.title.split(old).join(d.shop_title);
+        }
+      }
+      if (d.theme) applyTheme(d.theme);
+    }).catch(function () {});
 })();
 </script></body></html>

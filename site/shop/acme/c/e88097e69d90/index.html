@@ -180,8 +180,51 @@ body.preset-market .cat{text-transform:uppercase;}
 <body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="acme"><div class="wrap">
 <header><h1><a href="/shop/acme/">示例商店</a></h1><div class="sub"><a href="/shop/acme/">← 返回店铺</a></div></header>
 <h2>耗材（1 件）</h2>
-<p><label for="cat-sort">排序</label><select id="cat-sort"><option value="">默认</option><option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option><option value="name">按名称</option></select></p>
-<ul class="related-grid" id="cat-list"><li data-price="299" data-name="纸杯 200 只"><a href="../../p/SKU-DEMO-003/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-003.svg" alt="" loading="lazy"><span class="rt">纸杯 200 只</span><span class="rp">299 CNY</span></a></li></ul>
-<script>(function(){var s=document.getElementById("cat-sort"),u=document.getElementById("cat-list");if(!s||!u)return;s.addEventListener("change",function(){var a=[].slice.call(u.children),m=s.value;if(m==="price_asc")a.sort(function(x,y){return parseFloat(x.dataset.price)-parseFloat(y.dataset.price)});else if(m==="price_desc")a.sort(function(x,y){return parseFloat(y.dataset.price)-parseFloat(x.dataset.price)});else if(m==="name")a.sort(function(x,y){return String(x.dataset.name).localeCompare(String(y.dataset.name),"zh")});a.forEach(function(e){u.appendChild(e)});});})();</script>
+<p><label for="cat-sort">排序</label><select id="cat-sort"><option value="">默认</option><option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option><option value="name">按名称</option><option value="sales">销量优先</option><option value="rating">评分优先</option></select></p>
+<ul class="related-grid" id="cat-list"><li data-price="299" data-name="纸杯 200 只" data-sales="0" data-rating=""><a href="../../p/SKU-DEMO-003/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-003.svg" alt="" loading="lazy"><span class="rt">纸杯 200 只</span><span class="rp">299 CNY</span></a></li></ul>
+<script>(function(){var s=document.getElementById("cat-sort"),u=document.getElementById("cat-list");if(!s||!u)return;s.addEventListener("change",function(){var a=[].slice.call(u.children),m=s.value;if(m==="price_asc")a.sort(function(x,y){return parseFloat(x.dataset.price)-parseFloat(y.dataset.price)});else if(m==="price_desc")a.sort(function(x,y){return parseFloat(y.dataset.price)-parseFloat(x.dataset.price)});else if(m==="name")a.sort(function(x,y){return String(x.dataset.name).localeCompare(String(y.dataset.name),"zh")});else if(m==="sales")a.sort(function(x,y){return (parseFloat(y.dataset.sales)||0)-(parseFloat(x.dataset.sales)||0)});else if(m==="rating")a.sort(function(x,y){var p=x.dataset.rating,q=y.dataset.rating;if(!p)return q?1:0;if(!q)return -1;return parseFloat(q)-parseFloat(p)});a.forEach(function(e){u.appendChild(e)});});})();</script>
 <div class="note">类目页为静态快照；价格与库存在单品页/店铺页加载时自更新。</div>
+
+<script>
+(function () {
+  var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
+  var PRESETS = { "wholesale": 1, "corner-shop": 1, "market": 1 };
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  var FONTS = {
+    serif: '"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif',
+    sans: 'system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
+  };
+  var DENS = { comfortable: { gap: "22px", pad: "16px 18px 20px" },
+               compact: { gap: "14px", pad: "14px 14px 16px" } };
+  function applyTheme(t) {
+    if (!t || !PRESETS[t.preset] || !t.tokens || !HEX.test(t.tokens.paper || "") ||
+        !HEX.test(t.tokens.ink || "") || !HEX.test(t.tokens.accent || "") ||
+        !FONTS[t.tokens.font] || !DENS[t.tokens.density]) return;
+    var root = document.documentElement.style;
+    root.setProperty("--paper", t.tokens.paper);
+    root.setProperty("--ink", t.tokens.ink);
+    root.setProperty("--accent", t.tokens.accent);
+    root.setProperty("--font-body", FONTS[t.tokens.font]);
+    root.setProperty("--gap", DENS[t.tokens.density].gap);
+    root.setProperty("--pad", DENS[t.tokens.density].pad);
+    document.body.className = "preset-" + t.preset;
+  }
+  if (!API || !tenant) return;
+  fetch(API + "/shop/" + encodeURIComponent(tenant) + "/storefront-profile", { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (b) {
+      var d = (b && b.data) || {};
+      var h1 = document.querySelector("header h1 a") || document.querySelector("header h1");
+      var old = h1 ? h1.textContent : "";
+      if (h1 && d.shop_title) {
+        h1.textContent = d.shop_title;
+        if (old && document.title.indexOf(old) !== -1) {
+          document.title = document.title.split(old).join(d.shop_title);
+        }
+      }
+      if (d.theme) applyTheme(d.theme);
+    }).catch(function () {});
+})();
+</script>
 </div></body></html>

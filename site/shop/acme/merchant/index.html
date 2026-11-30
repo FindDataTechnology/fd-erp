@@ -70,7 +70,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     <p class="hint">点击一行查看明细；登记到账需要凭据引用。</p>
     <p class="hint" id="orders-summary"></p>
     <div class="row3" id="orders-tools">
-      <div><label for="orders-q">搜索订单号</label><input id="orders-q" autocomplete="off"></div>
+      <div><label for="orders-q">搜索单号/收货人/电话</label><input id="orders-q" autocomplete="off"></div>
       <div><label for="orders-filter">筛选</label><select id="orders-filter">
         <option value="all">全部</option>
         <option value="awaiting">待付款</option>
@@ -368,7 +368,9 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
 
   var allOrders = [], page = 0, PAGE_SIZE = 20;
   function orderMatches(r, q, filter) {
-    if (q && r.order_ref.toLowerCase().indexOf(q) === -1) return false;
+    if (q && r.order_ref.toLowerCase().indexOf(q) === -1
+        && String(r.buyer || "").toLowerCase().indexOf(q) === -1
+        && String(r.phone || "").indexOf(q) === -1) return false;
     var from = $("orders-from").value, to = $("orders-to").value;
     if (from && (r.ordered_at || "") < from) return false;
     if (to && (r.ordered_at || "") > to) return false;
