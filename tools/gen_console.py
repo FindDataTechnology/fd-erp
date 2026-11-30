@@ -161,6 +161,7 @@ SCRIPT = r"""
       "待付款 " + sum.awaiting + " · 已到账未发货 " + sum.received_unshipped +
       " · 已发货 " + sum.shipped + " · 已取消 " + sum.canceled;
     $("orders-page").textContent = "第 " + (page + 1) + " / " + pages + " 页";
+    renderTrend();
     if (!allOrders.length) msg("暂无订单。");
   }
   function loadCatalog() {
@@ -390,6 +391,43 @@ SCRIPT = r"""
         ? ("下单转化率（结账→浏览）：" + (f.conversion == null ? "—" : (f.conversion * 100).toFixed(1) + "%"))
         : "今日暂无流量事件。";
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") { var s = $("funnel-summary"); if (s) s.textContent = String(e); } });
+  }
+
+  // ---- 营收/订单趋势（近 14 天，按下单日期聚合；无数据如实 0）----
+  function renderTrend() {
+    var tb = $("trend-body"), sum = $("trend-summary");
+    if (!tb) return;
+    var byDay = {}, cur = "";
+    allOrders.forEach(function (o) {
+      var d = String(o.ordered_at || "").slice(0, 10);
+      if (!d) return;
+      var b = byDay[d] || { n: 0, amt: 0 };
+      b.n += 1; b.amt += parseFloat(o.amount_total) || 0;
+      byDay[d] = b; cur = o.currency || cur;
+    });
+    var days = [];
+    var now = new Date();
+    for (var i = 13; i >= 0; i--) {
+      var t = new Date(now.getTime() - i * 86400000);
+      days.push(t.toISOString().slice(0, 10));
+    }
+    tb.textContent = "";
+    var totalN = 0, totalAmt = 0;
+    days.forEach(function (d) {
+      var b = byDay[d] || { n: 0, amt: 0 };
+      totalN += b.n; totalAmt += b.amt;
+      var tr = document.createElement("tr");
+      var c1 = document.createElement("td"); c1.textContent = d;
+      var c2 = document.createElement("td"); c2.className = "num"; c2.textContent = String(b.n);
+      var c3 = document.createElement("td"); c3.className = "num";
+      c3.textContent = (Math.round(b.amt * 100) / 100) + " " + cur;
+      tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tb.appendChild(tr);
+    });
+    if (sum) {
+      sum.textContent = totalN
+        ? ("近 14 天：" + totalN + " 单 / " + (Math.round(totalAmt * 100) / 100) + " " + cur)
+        : "近 14 天无订单。";
+    }
   }
 
   function exportCsv() {
@@ -661,6 +699,14 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <p class="hint" id="funnel-summary"></p>
     <table><thead><tr><th scope="col">阶段</th><th scope="col">会话数</th></tr></thead>
       <tbody id="funnel-body"></tbody></table>
+  </section>
+
+  <section class="card" id="trend-card">
+    <h2>营收 / 订单趋势（近 14 天）</h2>
+    <p class="hint">口径：按订单日期聚合下单金额（非到账）；无数据显示 0，不虚构。</p>
+    <p class="hint" id="trend-summary"></p>
+    <table><thead><tr><th scope="col">日期</th><th scope="col">订单数</th>
+      <th scope="col">下单金额</th></tr></thead><tbody id="trend-body"></tbody></table>
   </section>
 
   <section class="card" id="order-detail" hidden>

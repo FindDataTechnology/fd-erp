@@ -104,6 +104,27 @@ def generate(tenant: dict) -> tuple[bool, str]:
     return True, ""
 
 
+def write_sitemap(rows: list[dict], base_url: str) -> Path:
+    """只列可用店与站点根；控制台页也列（可被索引到，便于商家自助）。"""
+    base = base_url.rstrip("/")
+    urls = [f"{base}/shop/all/"]
+    for r in rows:
+        if not r.get("available"):
+            continue
+        urls.append(f"{base}{r['url']}")
+        urls.append(f"{base}{r['url']}merchant/")
+    items = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
+    body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            f"{items}</urlset>\n")
+    target = SITE_ROOT / "sitemap.xml"
+    target.write_text(body, encoding="utf-8")
+    robots = SITE_ROOT / "robots.txt"
+    robots.write_text(f"User-agent: *\nAllow: /\nSitemap: {base}/shop/sitemap.xml\n",
+                      encoding="utf-8")
+    return target
+
+
 def write_index(rows: list[dict]) -> Path:
     body = {"schema": "storefront-index/v1",
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -311,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             failed.append(f"{name}: {reason}")
     index = write_index(rows)
+    write_sitemap(rows, args.base_url)
     page_dir = SITE_ROOT / "all"
     page_dir.mkdir(parents=True, exist_ok=True)
     (page_dir / "index.html").write_text(

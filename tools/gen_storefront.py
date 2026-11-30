@@ -241,6 +241,7 @@ def _products_section(products: list[dict], api_base: str) -> str:
         code = _esc(p.get("productId"))
         out.append(
             f'<article class="card" data-product="{code}" '
+            f'data-sellable="1" '
             f'data-name="{_esc(p.get("title"))}" data-category="{_esc(p.get("category"))}" '
             f'data-price="{_esc(p.get("unit_price"))}" '
             f'data-currency="{_esc(p.get("currency"))}">')
@@ -879,7 +880,70 @@ def _page_script() -> str:
   var deepRef = (params.get("order") || "").trim();
   if (REF_RE.test(deepRef)) queryOrder(deepRef);
 
-  renderCart(); renderRecent(); applyFilter();
+  // ---- 加载时以 live 读面自更新（价格/变体/可售/下架）----
+  // 静态产物只是外壳：价格准确性不依赖发布。失败保留快照并标注，不清页。
+  function markStale() {
+    var n = document.getElementById("stale-note");
+    if (n) n.hidden = false;
+  }
+  function rebuildJsonLd() {
+    var el = document.getElementById("itemlist-jsonld");
+    if (!el) return;
+    var items = [];
+    [].slice.call(document.querySelectorAll("#product-grid .card")).forEach(function (c, i) {
+      var pid = c.dataset.product, it = catalog[pid];
+      if (!it) return;
+      items.push({ "@type": "ListItem", "position": i + 1,
+        "item": { "@type": "Product", "name": it.name,
+          "offers": { "@type": "Offer", "price": linePrice(pid, ""),
+            "priceCurrency": it.currency || "CNY",
+            "availability": "https://schema.org/InStock" } } });
+    });
+    el.textContent = JSON.stringify({ "@context": "https://schema.org",
+      "@type": "ItemList", "itemListElement": items });
+  }
+  function liveRefresh() {
+    if (!API || !tenant) return;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products?limit=500")
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (!body || !body.ok) { markStale(); return; }
+        var live = {};
+        (body.data || []).forEach(function (p) { live[p.productId] = p; });
+        var grid = $("product-grid");
+        cards.forEach(function (c) {
+          var pid = c.dataset.product, p = live[pid], priceEl = c.querySelector(".price");
+          if (!p) {                       // live 已下架 → 从网格与购物车移除
+            if (grid && c.parentNode === grid) grid.removeChild(c);
+            delete catalog[pid];
+            cart = cart.filter(function (l) { return l.id !== pid; });
+            return;
+          }
+          if (priceEl && priceEl.firstChild) priceEl.firstChild.nodeValue = p.unit_price;
+          var byId = {};
+          (p.variants || []).forEach(function (v) { byId[v.id] = v; });
+          [].slice.call(c.querySelectorAll(".vchip")).forEach(function (chip) {
+            var v = byId[chip.dataset.variant];
+            if (!v) { chip.remove(); return; }
+            if (v.price != null) chip.dataset.vprice = String(v.price);
+            chip.disabled = v.sellable === false;
+            chip.style.opacity = v.sellable === false ? ".45" : "";
+          });
+          if (catalog[pid]) {
+            catalog[pid].price = p.unit_price;
+            catalog[pid].currency = p.currency || catalog[pid].currency;
+            (p.variants || []).forEach(function (v) {
+              catalog[pid].variants[v.id] = { label: v.label, price: v.price || "" };
+            });
+          }
+        });
+        cards = cards.filter(function (c) { return !!c.parentNode; });
+        persistCart(); renderCart(); applyFilter(); rebuildJsonLd();
+      })
+      .catch(function () { markStale(); });
+  }
+
+  renderCart(); renderRecent(); applyFilter(); liveRefresh();
 })();
 </script>
 """
@@ -907,6 +971,21 @@ def render(snapshot: dict) -> str:
     # 二者为空时不出表单：宁可不给入口，也不给一个点了必然失败的按钮。
     api_base = str(snapshot.get("api_base") or "").strip()
     tenant = str(snapshot.get("tenant") or "").strip()
+
+    # 结构化数据：按首屏可售集合出 ItemList（爬虫/分享）；自更新后由页面重建。
+    import json as _json
+    item_list = []
+    for i, p in enumerate(products, start=1):
+        item_list.append({"@type": "ListItem", "position": i,
+                          "item": {"@type": "Product",
+                                   "name": p.get("title"),
+                                   "offers": {"@type": "Offer",
+                                              "price": str(p.get("unit_price")),
+                                              "priceCurrency": p.get("currency") or "CNY",
+                                              "availability": "https://schema.org/InStock"}}})
+    jsonld = _json.dumps({"@context": "https://schema.org",
+                          "@type": "ItemList", "itemListElement": item_list},
+                         ensure_ascii=False).replace("</", "<\\/")
 
     body: list[str] = []
     if not snapshot.get("available", False):
@@ -962,6 +1041,9 @@ def render(snapshot: dict) -> str:
         f'<div class="sub">{_esc(note)}</div>{as_of_line}',
         '</header>',
         noscript_note,
+        f'<script type="application/ld+json" id="itemlist-jsonld">{jsonld}</script>',
+        '<div class="note" id="stale-note" hidden>当前显示的是缓存快照，可能不是最新价格；'
+        '联网后将自动刷新。</div>',
         *body,
         '<div class="note">'
         '本页是静态快照：商品与价格由店面 API 的公开读面导出，'

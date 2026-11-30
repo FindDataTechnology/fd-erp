@@ -135,6 +135,8 @@ body.preset-market .cat{text-transform:uppercase;}
 <div class="sub"></div><span class="sub">数据期 2026-11-30</span>
 </header>
 <noscript><style>.js-only{display:none}</style><p class="note">本页需要启用脚本才能加入购物车、提交订单与查询订单；当前仍可查看商品与价格。请开启脚本后重试。</p></noscript>
+<script type="application/ld+json" id="itemlist-jsonld">{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": 1, "item": {"@type": "Product", "name": "矿泉水 550ml", "offers": {"@type": "Offer", "price": "128", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}}, {"@type": "ListItem", "position": 2, "item": {"@type": "Product", "name": "苏打水 380ml", "offers": {"@type": "Offer", "price": "66", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}}]}</script>
+<div class="note" id="stale-note" hidden>当前显示的是缓存快照，可能不是最新价格；联网后将自动刷新。</div>
 <div class="tools" id="filter-bar">
 <label class="sr-only" for="filter-q">搜索商品</label>
 <input id="filter-q" type="search" placeholder="搜索商品名或类目" autocomplete="off">
@@ -143,12 +145,12 @@ body.preset-market .cat{text-transform:uppercase;}
 <select id="sort-select" aria-label="排序"><option value="">默认顺序</option><option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option><option value="title">按名称</option></select>
 </div>
 <div class="grid" id="product-grid">
-<article class="card" data-product="SKU-SHOP-001" data-name="矿泉水 550ml" data-category="饮品" data-price="128" data-currency="CNY">
+<article class="card" data-product="SKU-SHOP-001" data-sellable="1" data-name="矿泉水 550ml" data-category="饮品" data-price="128" data-currency="CNY">
 <div class="gallery"><div class="ph" aria-hidden="true"></div></div>
 <div class="body"><h2>矿泉水 550ml</h2><span class="cat">饮品</span>
 <div class="price">128<small>CNY</small></div><button type="button" data-add="SKU-SHOP-001">加入</button></div>
 </article>
-<article class="card" data-product="SKU-SHOP-002" data-name="苏打水 380ml" data-category="饮品" data-price="66" data-currency="CNY">
+<article class="card" data-product="SKU-SHOP-002" data-sellable="1" data-name="苏打水 380ml" data-category="饮品" data-price="66" data-currency="CNY">
 <div class="gallery"><div class="ph" aria-hidden="true"></div></div>
 <div class="body"><h2>苏打水 380ml</h2><span class="cat">饮品</span>
 <div class="price">66<small>CNY</small></div><button type="button" data-add="SKU-SHOP-002">加入</button></div>
@@ -713,7 +715,70 @@ body.preset-market .cat{text-transform:uppercase;}
   var deepRef = (params.get("order") || "").trim();
   if (REF_RE.test(deepRef)) queryOrder(deepRef);
 
-  renderCart(); renderRecent(); applyFilter();
+  // ---- 加载时以 live 读面自更新（价格/变体/可售/下架）----
+  // 静态产物只是外壳：价格准确性不依赖发布。失败保留快照并标注，不清页。
+  function markStale() {
+    var n = document.getElementById("stale-note");
+    if (n) n.hidden = false;
+  }
+  function rebuildJsonLd() {
+    var el = document.getElementById("itemlist-jsonld");
+    if (!el) return;
+    var items = [];
+    [].slice.call(document.querySelectorAll("#product-grid .card")).forEach(function (c, i) {
+      var pid = c.dataset.product, it = catalog[pid];
+      if (!it) return;
+      items.push({ "@type": "ListItem", "position": i + 1,
+        "item": { "@type": "Product", "name": it.name,
+          "offers": { "@type": "Offer", "price": linePrice(pid, ""),
+            "priceCurrency": it.currency || "CNY",
+            "availability": "https://schema.org/InStock" } } });
+    });
+    el.textContent = JSON.stringify({ "@context": "https://schema.org",
+      "@type": "ItemList", "itemListElement": items });
+  }
+  function liveRefresh() {
+    if (!API || !tenant) return;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products?limit=500")
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (!body || !body.ok) { markStale(); return; }
+        var live = {};
+        (body.data || []).forEach(function (p) { live[p.productId] = p; });
+        var grid = $("product-grid");
+        cards.forEach(function (c) {
+          var pid = c.dataset.product, p = live[pid], priceEl = c.querySelector(".price");
+          if (!p) {                       // live 已下架 → 从网格与购物车移除
+            if (grid && c.parentNode === grid) grid.removeChild(c);
+            delete catalog[pid];
+            cart = cart.filter(function (l) { return l.id !== pid; });
+            return;
+          }
+          if (priceEl && priceEl.firstChild) priceEl.firstChild.nodeValue = p.unit_price;
+          var byId = {};
+          (p.variants || []).forEach(function (v) { byId[v.id] = v; });
+          [].slice.call(c.querySelectorAll(".vchip")).forEach(function (chip) {
+            var v = byId[chip.dataset.variant];
+            if (!v) { chip.remove(); return; }
+            if (v.price != null) chip.dataset.vprice = String(v.price);
+            chip.disabled = v.sellable === false;
+            chip.style.opacity = v.sellable === false ? ".45" : "";
+          });
+          if (catalog[pid]) {
+            catalog[pid].price = p.unit_price;
+            catalog[pid].currency = p.currency || catalog[pid].currency;
+            (p.variants || []).forEach(function (v) {
+              catalog[pid].variants[v.id] = { label: v.label, price: v.price || "" };
+            });
+          }
+        });
+        cards = cards.filter(function (c) { return !!c.parentNode; });
+        persistCart(); renderCart(); applyFilter(); rebuildJsonLd();
+      })
+      .catch(function () { markStale(); });
+  }
+
+  renderCart(); renderRecent(); applyFilter(); liveRefresh();
 })();
 </script>
 
