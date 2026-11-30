@@ -1,0 +1,286 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="description" content="苏打水 380ml · 示例商店"><meta property="og:title" content="苏打水 380ml · 示例商店"><meta property="og:description" content="苏打水 380ml"><meta property="og:image" content="https://erp.finddatatech.cloud/shop-api/shop/acme/assets/SKU-DEMO-002.svg"><title>苏打水 380ml · 示例商店</title><style>
+:root{--paper:#f4efe3;--ink:#1f1a16;--ink2:#4a453f;
+--ink3:#5b564f;--rule:#cec9be;
+--accent:#8e2b24;--gap:22px;--pad:16px 18px 20px;--fs:14.5px;
+--serif:"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--font-body:"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;}
+*{box-sizing:border-box;}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+font:400 16px/1.7 var(--font-body);}
+::selection{background:var(--accent);color:var(--paper)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;left:-9999px}
+.skip:focus{left:16px;top:12px;z-index:9;background:var(--paper);
+padding:8px 12px;border:1px solid var(--ink)}
+.wrap{max-width:960px;margin:0 auto;padding:32px 20px 64px;}
+header{border-bottom:1px solid var(--rule);padding-bottom:20px;margin-bottom:28px;}
+h1{font-size:28px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+.sub{color:var(--ink3);font-size:14px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+gap:var(--gap);}
+.card{border:1px solid var(--rule);border-radius:3px;background:color-mix(in srgb,var(--paper) 55%,#fff);
+overflow:hidden;}
+.card .gallery .main{width:100%;height:170px;object-fit:cover;display:block;
+background:color-mix(in srgb,var(--rule) 60%,var(--paper));}
+.card .gallery .ph{height:170px;background:color-mix(in srgb,var(--rule) 40%,var(--paper));
+display:flex;align-items:center;justify-content:center;}
+.card .gallery .ph::after{content:"暂无图片";color:var(--ink3);font-size:13px;}
+.card .thumbs{display:flex;gap:6px;padding:6px;overflow-x:auto;}
+.card .thumb{margin:0;width:44px;height:44px;padding:0;border:1px solid var(--rule);
+border-radius:2px;background:none;cursor:pointer;flex:0 0 auto;}
+.card .thumb img{width:100%;height:100%;object-fit:cover;display:block;border:0;}
+.card .desc{margin:8px 0 0;color:var(--ink2);font-size:13px;line-height:1.5;}
+.card table.specs{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;}
+.card table.specs th{text-align:left;color:var(--ink3);font-weight:400;padding:3px 8px 3px 0;
+white-space:nowrap;vertical-align:top;}
+.card table.specs td{color:var(--ink2);padding:3px 0;}
+.card .variants{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.card .variants .vchip{margin-top:0;width:auto;font-size:12px;padding:3px 8px;
+border:1px solid var(--rule);border-radius:999px;background:none;color:var(--ink2);cursor:pointer;}
+.card .variants .vchip.is-sel{border-color:var(--accent);color:var(--accent);}
+.card .stock{display:block;font-size:12px;color:var(--ink3);margin-top:4px;}
+.gallery .main{width:100%;max-height:420px;object-fit:contain;display:block;
+background:color-mix(in srgb,var(--rule) 50%,var(--paper));}
+.gallery .ph{height:240px;background:color-mix(in srgb,var(--rule) 40%,var(--paper));}
+.gallery .thumbs{display:flex;gap:6px;margin-top:6px;overflow-x:auto;}
+.gallery .thumb{width:56px;height:56px;padding:0;border:1px solid var(--rule);
+background:none;cursor:pointer;flex:0 0 auto;}
+.gallery .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.pdetail{margin-top:20px;} .pdetail h2{font-size:22px;}
+.stock{font-size:13px;color:var(--ink3);margin-top:6px;}
+.related{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}
+.related h2{font-size:17px;margin:0 0 10px;}
+.related ul{list-style:none;margin:0;padding:0;display:grid;
+grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;}
+.related li a{display:block;text-decoration:none;color:inherit;
+border:1px solid var(--rule);border-radius:3px;overflow:hidden;}
+.related li img,.related li .ph{width:100%;height:90px;object-fit:cover;display:block;
+background:color-mix(in srgb,var(--rule) 40%,var(--paper));}
+.related .rt{display:block;padding:6px 8px 0;font-size:13px;}
+.related .rp{display:block;padding:2px 8px 8px;font-size:12px;color:var(--accent);}
+.card .body{padding:var(--pad);}
+.card h2{font-size:16px;font-weight:600;margin:0 0 4px;}
+.card .cat{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}
+.price{margin-top:10px;font-family:var(--mono);font-size:18px;color:var(--accent);
+font-variant-numeric:tabular-nums lining-nums;}
+.price small{font-size:12px;color:var(--ink3);margin-left:6px;}
+.card button{margin-top:12px;width:100%;padding:9px 12px;
+border:1px solid var(--accent);border-radius:2px;background:var(--accent);
+color:var(--paper);font:inherit;font-size:14px;cursor:pointer;}
+.card button:hover{filter:brightness(1.08)}
+.card button:disabled{opacity:.5;cursor:default;}
+.order{border:1px solid var(--rule);border-radius:3px;
+background:color-mix(in srgb,var(--paper) 55%,#fff);padding:20px;margin-top:28px;}
+.order h2{font-size:18px;margin:0 0 4px;}
+.order .hint{color:var(--ink3);font-size:13px;margin-bottom:14px;}
+.order label{display:block;margin:10px 0 4px;font-size:13px;color:var(--ink2);}
+.order input{width:100%;padding:8px 10px;border:1px solid var(--rule);
+border-radius:2px;font:inherit;font-size:var(--fs);background:var(--paper);
+color:var(--ink);}
+.order .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.order button{margin-top:16px;padding:10px 18px;border:1px solid var(--accent);
+border-radius:2px;background:var(--accent);color:var(--paper);font:inherit;
+cursor:pointer;}
+#order-result,#status-result{margin-top:16px;font-size:14px;white-space:pre-wrap;}
+.err{color:#8e2b24;}
+.ok{color:var(--ink2);}
+.empty{border:1px dashed var(--rule);border-radius:3px;padding:40px 20px;
+text-align:center;color:var(--ink3);}
+.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:8px;}
+.note{margin-top:28px;font-size:12.5px;color:var(--ink3);
+border-top:1px solid var(--rule);padding-top:14px;}
+.sr-only{position:absolute;left:-9999px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;}
+.tools input[type="search"]{flex:1 1 240px;padding:8px 10px;border:1px solid var(--rule);
+border-radius:2px;font:inherit;font-size:var(--fs);background:color-mix(in srgb,var(--paper) 60%,#fff);color:var(--ink);}
+.chips{display:flex;flex-wrap:wrap;gap:6px;}
+.chip{padding:4px 10px;border:1px solid var(--rule);border-radius:999px;
+background:transparent;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;}
+.chip.is-on{border-color:var(--accent);color:var(--accent);}
+.linklike{background:none;border:0;padding:0;color:var(--accent);font:inherit;
+font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+.cart-lines,.recent-list{list-style:none;margin:8px 0 14px;padding:0;}
+.cart-line{display:grid;grid-template-columns:1fr 72px auto auto;gap:10px;align-items:center;
+padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px;}
+.cart-line input{width:64px;padding:4px 6px;border:1px solid var(--rule);border-radius:2px;
+font:inherit;background:var(--paper);color:var(--ink);}
+.cart-price{font-family:var(--mono);font-variant-numeric:tabular-nums lining-nums;color:var(--ink2);}
+.recent-list li{padding:4px 0;}
+details.direct{margin-top:14px;border-top:1px dashed var(--rule);padding-top:10px;}
+details.direct summary{cursor:pointer;font-size:13px;color:var(--ink2);}
+table.olines{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;}
+table.olines th,table.olines td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);}
+table.olines th{font-weight:600;color:var(--ink2);}
+table.olines td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums;}
+table.olines td:nth-child(3),table.olines td:nth-child(4){text-align:right;
+font-family:var(--mono);font-variant-numeric:tabular-nums lining-nums;}
+[hidden]{display:none!important}
+@media (max-width:520px){.order .row{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;
+animation:none!important}}
+/* ---- 预设世界：同一骨架，不同店脸 ---- */
+body.preset-wholesale .grid{grid-template-columns:1fr;gap:0;border-top:1px solid var(--ink);}
+body.preset-wholesale .card{display:grid;grid-template-columns:1fr auto;
+border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;
+padding:14px 4px;align-items:center;}
+body.preset-wholesale .card .body{display:contents;}
+body.preset-wholesale .card h2{grid-column:1;}
+body.preset-wholesale .card .cat{grid-column:1;grid-row:2;}
+body.preset-wholesale .price{grid-column:2;grid-row:1;margin:0;
+font-size:22px;text-align:right;}
+body.preset-wholesale .card button{grid-column:2;grid-row:2;width:auto;
+margin:6px 0 0;padding:4px 10px;font-size:13px;background:transparent;
+color:var(--accent);border:1px solid var(--accent);}
+body.preset-corner-shop .card{border:1px solid var(--rule);border-radius:6px;
+box-shadow:0 1px 0 var(--rule);}
+body.preset-corner-shop .price{display:inline-block;background:var(--accent);
+color:var(--paper);padding:2px 10px;border-radius:999px;font-size:16px;}
+body.preset-corner-shop .price small{color:var(--paper);}
+body.preset-market .card{border-top:6px solid var(--accent);border-radius:2px;}
+body.preset-market .card h2{font-family:var(--serif);font-size:19px;}
+body.preset-market .price{font-family:var(--serif);font-size:30px;letter-spacing:-.01em;}
+body.preset-market .cat{text-transform:uppercase;}
+</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "苏打水 380ml", "image": ["/shop-api/shop/acme/assets/SKU-DEMO-002.svg"], "description": "零糖苏打水，气泡细腻，佐餐解腻。", "offers": {"@type": "Offer", "price": "66", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="acme" data-product="SKU-DEMO-002"><div class="wrap"><header><h1><a href="/shop/acme/">示例商店</a></h1><div class="sub"><a href="/shop/acme/">← 返回店铺</a></div></header><div class="gallery"><img class="main" src="/shop-api/shop/acme/assets/SKU-DEMO-002.svg" alt="苏打水 380ml"></div><section class="pdetail"><h2>苏打水 380ml</h2><div class="desc"><p>零糖苏打水，气泡细腻，佐餐解腻。</p></div><table class="specs"><tbody><tr><th scope="row">净含量</th><td>380ml</td></tr><tr><th scope="row">口味</th><td>原味</td></tr><tr><th scope="row">保质期</th><td>12 个月</td></tr></tbody></table><div class="price" id="pv-price">66 <small>CNY</small></div></section>
+<form class="order" id="pv-form">
+  <h2>立即下单</h2>
+  <div class="hint">预付单：钱进本店自有账户，平台不经手资金；金额以服务端为准。</div>
+  <label for="pv-variant">规格</label><select id="pv-variant"><option value="single" data-price="3.20">单瓶 · 3.20</option></select>
+  <label for="pv-qty">数量</label><input id="pv-qty" type="number" min="1" max="999" value="1">
+  <div class="row">
+    <div><label for="pv-name">收货人</label><input id="pv-name" required></div>
+    <div><label for="pv-phone">联系电话</label><input id="pv-phone" required></div>
+  </div>
+  <label for="pv-addr">收货地址</label><input id="pv-addr">
+  <label for="pv-coupon">优惠码（可选）</label><input id="pv-coupon" autocomplete="off">
+  <button type="submit" id="pv-submit">提交订单</button>
+  <div id="pv-result" class="result" role="status" aria-live="polite"></div>
+</form><section class="related"><h2>相关商品</h2><ul><li><a href="../SKU-DEMO-001/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-001.svg" alt="" loading="lazy"><span class="rt">矿泉水 550ml</span><span class="rp">128 CNY</span></a></li><li><a href="../SKU-DEMO-003/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-003.svg" alt="" loading="lazy"><span class="rt">纸杯 200 只</span><span class="rp">299 CNY</span></a></li></ul></section><div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div></div>
+<script>
+(function () {
+  var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
+  var code = document.body.dataset.product || "";
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("pv-form");
+  function track(kind, extra) {
+    if (!API || !tenant) return;
+    try { var b = { kind: kind, session: "pv-" + Math.random().toString(36).slice(2, 10) };
+      if (extra) { if (extra.productId) b.productId = extra.productId; if (extra.orderRef) b.orderRef = extra.orderRef; }
+      fetch(API + "/shop/" + encodeURIComponent(tenant) + "/events", { method: "POST", keepalive: true,
+        headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).catch(function(){}); } catch (e) {}
+  }
+  track("product_view", { productId: code });
+  // 自更新：价格/库存/售罄/下架
+  if (API && tenant && code) {
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/" + encodeURIComponent(code),
+          { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (body) {
+        if (!body || !body.ok) { var pe = $("pv-form"); if (pe) pe.innerHTML = "<strong>已下架或不可售</strong>"; return; }
+        var d = body.data, st = $("pv-stock");
+        var priceEl = $("pv-price"); if (priceEl) priceEl.textContent = d.unit_price + " " + d.currency;
+        var dent = document.querySelector(".pdetail");
+        var h2 = document.querySelector(".pdetail h2"); if (h2) h2.textContent = d.title || "";
+        document.title = (d.title || "") + " · " +
+          ((document.querySelector("header h1 a") || {}).textContent || "");
+        // 详情（服务端已安全渲染）
+        var descEl = document.querySelector(".pdetail .desc");
+        var dh = (d.description_html || "").trim();
+        if (dh) {
+          if (!descEl) {
+            descEl = document.createElement("div"); descEl.className = "desc";
+            if (dent && dent.querySelector("h2")) {
+              dent.insertBefore(descEl, dent.querySelector("h2").nextSibling);
+            }
+          }
+          descEl.innerHTML = dh;
+        } else if (descEl) { descEl.remove(); }
+        // 相册
+        var g = document.querySelector(".gallery");
+        if (g && d.images && d.images.length) {
+          g.textContent = "";
+          var m = document.createElement("img");
+          m.className = "main"; m.src = d.images[0]; m.alt = d.title || ""; g.appendChild(m);
+          if (d.images.length > 1) {
+            var th = document.createElement("div"); th.className = "thumbs";
+            d.images.slice(0, 8).forEach(function (u) {
+              var b = document.createElement("button"); b.type = "button"; b.className = "thumb";
+              b.setAttribute("data-src", u);
+              var im = document.createElement("img"); im.src = u; im.alt = "";
+              b.appendChild(im);
+              b.addEventListener("click", function () { m.src = u; });
+              th.appendChild(b);
+            });
+            g.appendChild(th);
+          }
+        }
+        // 规格
+        var specs = d.specs || {}, ks = Object.keys(specs);
+        var oldSp = document.querySelector(".pdetail table.specs");
+        if (ks.length) {
+          var tb = oldSp || document.createElement("table"); tb.className = "specs";
+          tb.textContent = ""; var tbd = document.createElement("tbody");
+          ks.forEach(function (k) {
+            var tr = document.createElement("tr");
+            var th2 = document.createElement("th"); th2.textContent = k;
+            var td = document.createElement("td"); td.textContent = String(specs[k]);
+            tr.appendChild(th2); tr.appendChild(td); tbd.appendChild(tr);
+          });
+          tb.appendChild(tbd);
+          if (!oldSp && dent) dent.appendChild(tb);
+        } else if (oldSp) { oldSp.remove(); }
+        // 变体
+        var sel2 = $("pv-variant");
+        if (sel2) {
+          sel2.textContent = "";
+          (d.variants || []).forEach(function (v) {
+            var o = document.createElement("option"); o.value = v.id || "";
+            if (v.price != null) o.setAttribute("data-price", v.price);
+            if (v.sellable === false) o.disabled = true;
+            o.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "");
+            sel2.appendChild(o);
+          });
+        }
+        if (st) { if (d.stock == null) { st.hidden = true; } else { st.hidden = false; st.textContent = "库存 " + d.stock; } }
+        if (d.stock === 0 && form) { form.innerHTML = "<strong>已售罄</strong>"; }
+      }).catch(function () {});
+  }
+  if (form) form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var out = $("pv-result");
+    var line = { productId: code, qty: parseInt(($("pv-qty") || {}).value || "0", 10) };
+    var sel = $("pv-variant"); if (sel && sel.value) line.variantId = sel.value;
+    if (!API || !tenant) { out.className = "err"; out.textContent = "本页未配置接口地址"; return; }
+    if (!line.qty || line.qty < 1) { out.className = "err"; out.textContent = "数量无效"; return; }
+    var body = { lines: [line], shipTo: {
+      name: (($("pv-name")||{}).value||"").trim(),
+      phone: (($("pv-phone")||{}).value||"").trim(),
+      address: (($("pv-addr")||{}).value||"").trim() } };
+    var cc = (($("pv-coupon")||{}).value||"").trim(); if (cc) body.couponCode = cc;
+    out.className = ""; out.textContent = "提交中…";
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders", {
+      method: "POST", headers: { "content-type": "application/json",
+        "idempotency-key": "pv-" + Date.now() + "-" + Math.random().toString(36).slice(2) },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json().then(function (b) { return [r, b]; }); })
+      .then(function (pr) {
+        var res = pr[0], b = pr[1];
+        if (!res.ok || !b.ok) { var e = (b && b.error) || {}; out.className = "err"; out.textContent = "下单未成功：" + (e.message || res.status); return; }
+        var d = b.data;
+        out.className = "ok";
+        out.textContent = "已受理。订单号 " + d.order_ref + "，金额 " + d.amount_total + " " + d.currency
+          + "。凭单号到店铺「查询订单」查看进度。";
+        track("order_created", { orderRef: d.order_ref });
+        var back = document.createElement("p");
+        var a = document.createElement("a");
+        a.href = "/shop/" + encodeURIComponent(tenant) + "/?order=" + encodeURIComponent(d.order_ref);
+        a.textContent = "去查单 / 返回店铺"; back.appendChild(a); out.appendChild(back);
+      }).catch(function (e) { out.className = "err"; out.textContent = "网络错误：" + (e && e.message ? e.message : e); });
+  });
+  [].slice.call(document.querySelectorAll(".gallery .thumb")).forEach(function (b) {
+    b.addEventListener("click", function () {
+      var m = document.querySelector(".gallery .main"); if (m) m.src = b.getAttribute("data-src");
+    });
+  });
+})();
+</script></body></html>

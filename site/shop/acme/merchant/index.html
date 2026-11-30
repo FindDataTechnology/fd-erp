@@ -25,6 +25,7 @@ font:inherit;font-size:14px;background:var(--paper);color:var(--ink)}
 button{padding:8px 14px;border:1px solid var(--accent);border-radius:2px;background:var(--accent);
 color:var(--paper);font:inherit;font-size:14px;cursor:pointer}
 button.ghost{background:transparent;color:var(--accent)}
+.low{background:#fff7e0}
 button.linklike,.linklike{background:none;border:0;padding:0;color:var(--accent);
 text-decoration:underline;font-size:13px;cursor:pointer}
 #who a{font-size:13px;color:var(--accent);margin-right:12px}
@@ -155,6 +156,21 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       <th scope="col">可售</th></tr></thead><tbody id="stock-body"></tbody></table>
     <p><button type="button" id="stock-save">保存库存</button>
        <span class="hint" id="stock-msg"></span></p>
+  </section>
+
+  <section class="card" id="promo-card">
+    <h2>自动满减</h2>
+    <p class="hint">满 N 减 M；下单自动选满足门槛且立减最大的一档（先于券）。</p>
+    <div class="row3">
+      <div><label for="pr-th">满（小计≥）</label><input id="pr-th" placeholder="100"></div>
+      <div><label for="pr-red">减</label><input id="pr-red" placeholder="10"></div>
+      <div><label for="pr-valid">有效期至（可空）</label><input id="pr-valid" type="date"></div>
+    </div>
+    <p><button type="button" id="pr-create">建满减</button>
+       <span class="hint" id="pr-result"></span></p>
+    <table><thead><tr><th scope="col">满</th><th scope="col">减</th>
+      <th scope="col">有效期至</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+      <tbody id="pr-body"></tbody></table>
   </section>
 
   <section class="card" id="order-detail" hidden>
@@ -412,7 +428,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -741,6 +757,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
         var key = vid ? code + "::" + vid : code;
         inp.dataset.code = code; if (vid) inp.dataset.variant = vid;
         if (smap[key] != null) inp.value = String(smap[key]);
+        if (smap[key] != null && smap[key] <= 5) tr.className = "low";
         inp.placeholder = "不跟踪";
         c3.appendChild(inp);
         tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tb.appendChild(tr);
@@ -771,6 +788,46 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       var b = pair[1];
       if (msg) msg.textContent = b.ok ? "已保存" : ((b.error && b.error.message) || "保存失败");
       if (b.ok) loadStock();
+    });
+  }
+
+  // ---- 自动满减 ----
+  function loadPromos() {
+    api("/merchant/promos").then(function (pair) {
+      var b = pair[1], tb = $("pr-body"); if (!tb) return;
+      tb.textContent = "";
+      if (!b.ok) { var r = $("pr-result"); if (r) r.textContent = (b.error && b.error.message) || "读取失败"; return; }
+      (b.data.promos || []).forEach(function (p) {
+        var tr = document.createElement("tr");
+        if (p.active) {} 
+        [p.threshold, p.reduce, p.valid_to || "—", p.active ? "启用" : "停用"].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        var td = document.createElement("td"), btn = document.createElement("button");
+        btn.type = "button"; btn.className = "ghost"; btn.textContent = p.active ? "停用" : "启用";
+        btn.addEventListener("click", function () { togglePromo(p.id, !p.active); });
+        td.appendChild(btn); tr.appendChild(td); tb.appendChild(tr);
+      });
+    }).catch(function () {});
+  }
+  function togglePromo(id, active) {
+    api("/merchant/promos/" + encodeURIComponent(id) + "/active",
+        { method: "POST", body: { active: active } }).then(function (pair) {
+      var b = pair[1]; var r = $("pr-result");
+      if (r) r.textContent = b.ok ? "已更新" : ((b.error && b.error.message) || "失败");
+      if (b.ok) loadPromos();
+    });
+  }
+  function createPromo() {
+    var th = ($("pr-th").value || "").trim(), red = ($("pr-red").value || "").trim();
+    var r = $("pr-result");
+    if (!th || !red) { if (r) r.textContent = "需填满与减"; return; }
+    var body = { threshold: th, reduce: red };
+    var vt = ($("pr-valid").value || "").trim(); if (vt) body.valid_to = vt;
+    api("/merchant/promos", { method: "POST", body: body }).then(function (pair) {
+      var b = pair[1];
+      if (r) r.textContent = b.ok ? ("已建 " + (b.data.id || "")) : ((b.error && b.error.message) || "失败");
+      if (b.ok) { $("pr-th").value = ""; $("pr-red").value = ""; loadPromos(); }
     });
   }
 
@@ -980,6 +1037,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
   $("ct-stage").addEventListener("click", stageContent);
   $("ct-file").addEventListener("change", function () { uploadImage(this.files && this.files[0]); });
   $("stock-save").addEventListener("click", saveStock);
+  $("pr-create").addEventListener("click", createPromo);
   $("ch-stage").addEventListener("click", stageChange);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); loadChanges(); } else { show(false); }
 })();
