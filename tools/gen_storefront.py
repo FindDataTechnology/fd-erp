@@ -987,6 +987,9 @@ def _page_script() -> str:
       orderOut.className = "ok";
       var dis = (d.discount && String(d.discount) !== "0")
         ? ("（小计 " + d.subtotal + "，优惠 " + d.discount + "）") : "";
+      if (d.shipping_fee && String(d.shipping_fee) !== "0") {
+        dis += "（含运费 " + d.shipping_fee + " " + d.currency + "）";
+      }
       orderOut.textContent = "已受理。订单号 " + d.order_ref + "，金额 " + d.amount_total + " " +
         d.currency + dis + "。当前状态：待付款——付款方式见下方「付款」，付款后凭单号在「查询订单」查看到账。";
       if (copyBtn) copyBtn.hidden = false;
@@ -1063,6 +1066,10 @@ def _page_script() -> str:
                        + " " + d.hours.start + "-" + d.hours.end);
           }
           if (d.announcement) parts.push(d.announcement);
+          if (d.shipping_fee && parseFloat(d.shipping_fee) > 0) {
+            parts.push("运费 " + d.shipping_fee + " 元" +
+              (d.free_shipping_over ? "，满 " + d.free_shipping_over + " 包邮" : ""));
+          }
           an.textContent = parts.join(" · "); an.hidden = false;
         }
         if (d.open === false) {
@@ -1823,6 +1830,10 @@ def render_product(snapshot: dict, p: dict) -> str:
                        + " " + d.hours.start + "-" + d.hours.end);
           }
           if (d.announcement) parts.push(d.announcement);
+          if (d.shipping_fee && parseFloat(d.shipping_fee) > 0) {
+            parts.push("运费 " + d.shipping_fee + " 元" +
+              (d.free_shipping_over ? "，满 " + d.free_shipping_over + " 包邮" : ""));
+          }
           an.textContent = parts.join(" · "); an.hidden = false;
         }
         if (d.open === false) { var f2 = $("pv-form"); if (f2) f2.innerHTML = "<strong>本店暂停接单</strong>"; }
