@@ -319,6 +319,8 @@ def _order_form() -> str:
     <div><label for="ship-phone">联系电话</label><input id="ship-phone" name="phone" required></div>
   </div>
   <label for="ship-address">收货地址</label><input id="ship-address" name="address">
+  <label for="coupon-code">优惠码（可选）</label><input id="coupon-code" name="coupon"
+    placeholder="输入优惠码，下单时校验" autocomplete="off">
   <details class="direct">
     <summary>单行直填（购物车为空时使用）</summary>
     <div class="row">
@@ -773,6 +775,7 @@ def _page_script() -> str:
       body: JSON.stringify({
         lines: lines,
         session: SESSION,
+        couponCode: (($("coupon-code") || {}).value || "").trim() || undefined,
         shipTo: {
           name: (($("ship-name") || {}).value || "").trim(),
           phone: (($("ship-phone") || {}).value || "").trim(),
@@ -793,12 +796,14 @@ def _page_script() -> str:
       var d = body.data;
       lastRef = d.order_ref;
       cart = []; persistCart(); renderCart(); rememberOrder(d.order_ref);
-      ["ship-name", "ship-phone", "ship-address", "line-code"].forEach(function (id) {
+      ["ship-name", "ship-phone", "ship-address", "line-code", "coupon-code"].forEach(function (id) {
         var el = $(id); if (el) el.value = "";
       });
       orderOut.className = "ok";
+      var dis = (d.discount && String(d.discount) !== "0")
+        ? ("（小计 " + d.subtotal + "，优惠 " + d.discount + "）") : "";
       orderOut.textContent = "已受理。订单号 " + d.order_ref + "，金额 " + d.amount_total + " " +
-        d.currency + "。当前状态：待付款——付款方式见下方「付款」，付款后凭单号在「查询订单」查看到账。";
+        d.currency + dis + "。当前状态：待付款——付款方式见下方「付款」，付款后凭单号在「查询订单」查看到账。";
       if (copyBtn) copyBtn.hidden = false;
       if (window.history && history.replaceState) {
         history.replaceState(null, "", "?order=" + encodeURIComponent(d.order_ref));
