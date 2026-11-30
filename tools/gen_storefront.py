@@ -25,6 +25,14 @@ from pathlib import Path
 
 FD_ERP = Path(__file__).resolve().parents[1]
 ROOT = FD_ERP.parent
+# 富文本：复用模板层的安全 Markdown 子集（兄弟仓，未安装时退回纯转义文本）。
+try:
+    import sys as _sys
+    _sys.path.insert(0, str(ROOT / "fd-erp-vertical-templates"))
+    from fd_erp_vertical_templates.richtext import render as _rt_render  # noqa: E402
+except Exception:  # noqa: BLE001
+    def _rt_render(t):  # type: ignore
+        return html.escape(str(t or ""))
 SNAPSHOT = FD_ERP / "shared" / "storefront-snapshot.json"
 OUT = FD_ERP / "site" / "shop"
 
@@ -265,7 +273,7 @@ def _products_section(products: list[dict], api_base: str) -> str:
         out.append(f'<div class="body"><h2>{_esc(p.get("title"))}</h2>'
                    f'<span class="cat">{_esc(p.get("category"))}</span>')
         if desc:
-            out.append(f'<p class="desc">{_esc(desc)}</p>')
+            out.append(f'<div class="desc">{_rt_render(desc)}</div>')
         if isinstance(specs, dict) and specs:
             rows = "".join(f'<tr><th scope="row">{_esc(k)}</th>'
                            f'<td>{_esc(v)}</td></tr>' for k, v in specs.items())

@@ -526,6 +526,24 @@ SCRIPT = r"""
       });
   }
 
+  function uploadImage(file) {
+    var msg = $("ct-upmsg");
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { if (msg) msg.textContent = "超过 2MiB"; return; }
+    var rd = new FileReader();
+    rd.onload = function () {
+      var s = String(rd.result || ""), i = s.indexOf(",");
+      if (i < 0) { if (msg) msg.textContent = "读取失败"; return; }
+      api("/merchant/media", { method: "POST", body: { filename: file.name, dataBase64: s.slice(i + 1) } })
+        .then(function (pair) {
+          var b = pair[1];
+          if (msg) msg.textContent = b.ok ? ("已上传 " + b.data.name) : ((b.error && b.error.message) || "上传失败");
+          if (b.ok) { var ta = $("ct-images"); ta.value = (ta.value ? ta.value + "\n" : "") + b.data.url; }
+        });
+    };
+    rd.readAsDataURL(file);
+  }
+
   function exportCsv() {
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
@@ -643,10 +661,16 @@ SCRIPT = r"""
     }).catch(function () {});
   }
   function changeOp(id, op) {
+    var body = { decidedBy: "merchant_console" };
+    if (op === "discard") {
+      var r = window.prompt("驳回理由（可空）", "");
+      if (r === null) return;                 // 取消
+      if (r) body.reason = r;
+    }
     api("/merchant/changes/" + encodeURIComponent(id) + "/" + op,
-        { method: "POST", body: { decidedBy: "merchant_console" } })
+        { method: "POST", body: body })
       .then(function (pair) {
-        $("ch-msg").textContent = pair[1].ok ? ("已" + (op === "apply" ? "应用" : "丢弃"))
+        $("ch-msg").textContent = pair[1].ok ? ("已" + (op === "apply" ? "应用" : "驳回"))
           : ((pair[1].error || {}).message || "失败");
         loadChanges();
       }).catch(function (e) { $("ch-msg").textContent = String(e); });
@@ -724,6 +748,7 @@ SCRIPT = r"""
   $("ship-btn").addEventListener("click", recordShipment);
   $("cp-create").addEventListener("click", createCoupon);
   $("ct-stage").addEventListener("click", stageContent);
+  $("ct-file").addEventListener("change", function () { uploadImage(this.files && this.files[0]); });
   $("ch-stage").addEventListener("click", stageChange);
   if (token) { show(true); loadCatalog(); loadOrders(); loadTheme(); loadChanges(); } else { show(false); }
 })();
@@ -835,6 +860,9 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <label for="ct-specs">规格（每行 k=v）</label><textarea id="ct-specs" rows="2"></textarea>
     <label for="ct-variants">变体（JSON 数组，可空）</label><textarea id="ct-variants" rows="2"></textarea>
     <label for="ct-images">图片（每行一个 URL）</label><textarea id="ct-images" rows="2"></textarea>
+    <label for="ct-file">上传图片（png/jpg/webp/gif，≤2MiB）</label>
+    <input type="file" id="ct-file" accept="image/png,image/jpeg,image/webp,image/gif">
+    <span class="hint" id="ct-upmsg"></span>
     <p><button type="button" id="ct-stage">暂存内容变更</button>
        <span class="hint" id="ct-result"></span></p>
   </section>
