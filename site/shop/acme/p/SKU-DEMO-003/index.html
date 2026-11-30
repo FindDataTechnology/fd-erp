@@ -168,7 +168,7 @@ body.preset-market .cat{text-transform:uppercase;}
   <label for="pv-coupon">优惠码（可选）</label><input id="pv-coupon" autocomplete="off">
   <button type="submit" id="pv-submit">提交订单</button>
   <div id="pv-result" class="result" role="status" aria-live="polite"></div>
-</form><section class="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div><form id="pv-rev-form"><label for="pv-rev-r">评分</label><select id="pv-rev-r"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label for="pv-rev-t">评价（可选）</label><textarea id="pv-rev-t" rows="2" maxlength="500"></textarea><label for="pv-rev-img">图片 URL（可选）</label><input id="pv-rev-img" placeholder="https://… 或 /shop-api/…"><button type="submit">提交评价</button><div id="pv-rev-msg" class="hint"></div></form></section><section class="related"><h2>相关商品</h2><ul><li><a href="../SKU-DEMO-001/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-001.svg" alt="" loading="lazy"><span class="rt">矿泉水 550ml</span><span class="rp">128 CNY</span></a></li><li><a href="../SKU-DEMO-002/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-002.svg" alt="" loading="lazy"><span class="rt">苏打水 380ml</span><span class="rp">66 CNY</span></a></li></ul></section><div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div></div>
+</form><section class="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div><form id="pv-rev-form"><label for="pv-rev-r">评分</label><select id="pv-rev-r"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label for="pv-rev-t">评价（可选）</label><textarea id="pv-rev-t" rows="2" maxlength="500"></textarea><label for="pv-rev-imgs">图片 URL（每行一个，最多 3）</label><textarea id="pv-rev-imgs" rows="2" placeholder="https://… 或 /shop-api/…"></textarea><button type="submit">提交评价</button><div id="pv-rev-msg" class="hint"></div></form></section><section class="related"><h2>相关商品</h2><ul><li><a href="../SKU-DEMO-001/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-001.svg" alt="" loading="lazy"><span class="rt">矿泉水 550ml</span><span class="rp">128 CNY</span></a></li><li><a href="../SKU-DEMO-002/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-002.svg" alt="" loading="lazy"><span class="rt">苏打水 380ml</span><span class="rp">66 CNY</span></a></li></ul></section><div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div></div>
 <script>
 (function () {
   var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
@@ -348,11 +348,12 @@ body.preset-market .cat{text-transform:uppercase;}
             var rp = document.createElement("p"); rp.className = "rev-reply";
             rp.textContent = "商家回复：" + it.merchant_reply; d.appendChild(rp);
           }
-          if (it.image) {
-            var im = document.createElement("img"); im.src = it.image; im.alt = "";
+          var imgs2 = it.images && it.images.length ? it.images : (it.image ? [it.image] : []);
+          imgs2.forEach(function (u) {
+            var im = document.createElement("img"); im.src = u; im.alt = "";
             im.loading = "lazy"; im.className = "rev-img"; im.referrerPolicy = "no-referrer";
             d.appendChild(im);
-          }
+          });
           box.appendChild(d);
         });
       }).catch(function () {});
@@ -367,12 +368,13 @@ body.preset-market .cat{text-transform:uppercase;}
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
           + encodeURIComponent(code) + "/reviews", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ rating: rating, text: text, image: (($("pv-rev-img") || {}).value || "").trim() })
+      var imgs = (($("pv-rev-imgs") || {}).value || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+      body: JSON.stringify({ rating: rating, text: text, images: imgs, image: (imgs[0] || "") })
     }).then(function (r) { return r.json(); }).then(function (b) {
       if (!b.ok) { if (msg) msg.textContent = (b.error && b.error.message) || "提交失败"; return; }
       if (msg) msg.textContent = "已提交，谢谢！";
       if ($("pv-rev-t")) $("pv-rev-t").value = "";
-      if ($("pv-rev-img")) $("pv-rev-img").value = "";
+      if ($("pv-rev-imgs")) $("pv-rev-imgs").value = "";
       loadReviews();
     }).catch(function () { if (msg) msg.textContent = "网络错误"; });
   });
