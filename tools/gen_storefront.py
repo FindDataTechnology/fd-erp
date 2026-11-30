@@ -25,14 +25,15 @@ from pathlib import Path
 
 FD_ERP = Path(__file__).resolve().parents[1]
 ROOT = FD_ERP.parent
-# 富文本：复用模板层的安全 Markdown 子集（兄弟仓，未安装时退回纯转义文本）。
-try:
-    import sys as _sys
-    _sys.path.insert(0, str(ROOT / "fd-erp-vertical-templates"))
-    from fd_erp_vertical_templates.richtext import render as _rt_render  # noqa: E402
-except Exception:  # noqa: BLE001
-    def _rt_render(t):  # type: ignore
-        return html.escape(str(t or ""))
+# 富文本：本仓**根副本** `tools/richtext.py`（正本在 fd-erp-vertical-templates，
+# 逐字节同步；见该文件头的出处行）。不用跨仓 import：生成器在 CI 是单仓 checkout，
+# 兄弟仓不在 → import 失败 → 静默退回纯转义 → 同一份快照渲染出不同字节，
+# 店面产物漂移闸在 CI 永远红而本地永远绿（2026-11-30 实撞）。
+import sys as _sys
+
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from richtext import render as _rt_render  # noqa: E402
+
 SNAPSHOT = FD_ERP / "shared" / "storefront-snapshot.json"
 OUT = FD_ERP / "site" / "shop"
 

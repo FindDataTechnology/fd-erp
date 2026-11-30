@@ -20,13 +20,31 @@ import verify_shop_opening as vso  # type: ignore  # noqa: E402
 
 BASE = "http://shop.test"
 
+#: 第 3/4 步要商家身份（change close-the-storefront-loop 起脚本签名要求非空令牌）。
+MERCHANT_TOKEN = "test-merchant-token"
+
 
 def _patch(monkeypatch, responses: dict):
-    """responses: {(method, path_suffix): (status, body)}。未登记的路径即测试失败。"""
+    """responses: {(method, path_suffix[, 第 n 次]): (status, body)}。
+
+    同一路径需要先后返回不同结果时（例如 confirm 前/后各读一次订单），键可带次序。
+    未登记的路径即测试失败——一个永远返回 ok 的桩会让判据变成永真。
+    """
+    seen: dict[tuple, int] = {}
+    # 长后缀优先：`/shop/acme/orders/SO-1` 与 `/merchant/orders/SO-1/payment` 都能匹配
+    # 到同一 URL 的前缀关系，短的那个先命中就会把真实请求认错。
+    ordered = sorted(responses.items(), key=lambda kv: -len(kv[0][1]))
+
     def fake(method, url, body=None, headers=None, timeout=20):
-        for (m, suffix), resp in responses.items():
-            if m == method and url.endswith(suffix):
-                return resp
+        for key, resp in ordered:
+            m, suffix = key[0], key[1]
+            if m != method or not url.endswith(suffix):
+                continue
+            if len(key) == 3:
+                seen[(m, suffix)] = seen.get((m, suffix), 0) + 1
+                if seen[(m, suffix)] != key[2]:
+                    continue
+            return resp
         raise AssertionError(f"未预期的请求：{method} {url}")
     monkeypatch.setattr(vso, "_req", fake)
 
@@ -41,12 +59,17 @@ def test_four_steps_pass_means_opened(monkeypatch):
         ("POST", "/shop/acme/orders"): (200, {"ok": True, "data": {
             "order_ref": "SO-1", "amount_total": "88", "currency": "CNY",
             "settlement_mode": "prepaid", "payment_state": "awaiting_payment"}}),
-        ("POST", "/shop/acme/orders/SO-1/payment"): (200, {"ok": True, "data": {
+        ("POST", "/shop/acme/merchant/orders/SO-1/payment"): (200, {"ok": True, "data": {
             "received": True, "requires_posting": False}}),
+        # 第 3 步之后读一次订单（复核到账），第 4 步 confirm 之后再复核一次（confirmed）。
+        # 同一个 URL 两次结果不同，故 _patch 支持按调用次序取桩。
+        ("POST", "/shop/acme/merchant/orders/SO-1/confirm"): (200, {"ok": True, "data": {
+            "status": "confirmed", "handoff_ref": "FH-0001"}}),
+        # 脚本只在 confirm 之后读一次订单复核状态（confirmed + 已到账）。
         ("GET", "/shop/acme/orders/SO-1"): (200, {"ok": True, "data": {
-            "status": "pending", "payment_state": "received"}}),
+            "status": "confirmed", "payment_state": "received"}}),
     })
-    r = vso.verify(BASE, "acme")
+    r = vso.verify(BASE, "acme", MERCHANT_TOKEN)
     assert r["opened"] is True
     assert [s["ok"] for s in r["steps"]] == [True] * 4
 
@@ -56,7 +79,7 @@ def test_empty_catalog_means_not_opened(monkeypatch):
     _patch(monkeypatch, {
         ("GET", "/shop/acme/products?limit=5"): (200, {"ok": True, "data": []}),
     })
-    r = vso.verify(BASE, "acme")
+    r = vso.verify(BASE, "acme", MERCHANT_TOKEN)
     assert r["opened"] is False
     assert len(r["steps"]) == 1
     assert "零售渠道" in r["steps"][0]["reason"]
@@ -68,7 +91,7 @@ def test_leaked_internal_fields_block_opening(monkeypatch):
         ("GET", "/shop/acme/products?limit=5"): (200, {"ok": True, "data": [
             {**PRODUCT, "entity_id": "abc", "base_price": "10"}]}),
     })
-    r = vso.verify(BASE, "acme")
+    r = vso.verify(BASE, "acme", MERCHANT_TOKEN)
     assert r["opened"] is False
     assert set(r["steps"][0]["leak"]) == {"entity_id", "base_price"}
 
@@ -80,7 +103,7 @@ def test_order_not_prepaid_blocks(monkeypatch):
         ("POST", "/shop/acme/orders"): (200, {"ok": True, "data": {
             "order_ref": "SO-1", "amount_total": "88", "settlement_mode": "credit"}}),
     })
-    r = vso.verify(BASE, "acme")
+    r = vso.verify(BASE, "acme", MERCHANT_TOKEN)
     assert r["opened"] is False
     assert r["steps"][1]["step"] == "2-place-order"
 
@@ -92,10 +115,10 @@ def test_payment_posting_true_blocks(monkeypatch):
         ("POST", "/shop/acme/orders"): (200, {"ok": True, "data": {
             "order_ref": "SO-1", "amount_total": "88", "currency": "CNY",
             "settlement_mode": "prepaid", "payment_state": "awaiting_payment"}}),
-        ("POST", "/shop/acme/orders/SO-1/payment"): (200, {"ok": True, "data": {
+        ("POST", "/shop/acme/merchant/orders/SO-1/payment"): (200, {"ok": True, "data": {
             "received": True, "requires_posting": True}}),
     })
-    r = vso.verify(BASE, "acme")
+    r = vso.verify(BASE, "acme", MERCHANT_TOKEN)
     assert r["opened"] is False
     assert r["steps"][2]["step"] == "3-record-payment"
 
@@ -107,32 +130,41 @@ def test_payment_not_received_blocks_fourth_step(monkeypatch):
         ("POST", "/shop/acme/orders"): (200, {"ok": True, "data": {
             "order_ref": "SO-1", "amount_total": "88", "currency": "CNY",
             "settlement_mode": "prepaid", "payment_state": "awaiting_payment"}}),
-        ("POST", "/shop/acme/orders/SO-1/payment"): (200, {"ok": True, "data": {
+        ("POST", "/shop/acme/merchant/orders/SO-1/payment"): (200, {"ok": True, "data": {
             "received": True, "requires_posting": False}}),
+        ("POST", "/shop/acme/merchant/orders/SO-1/confirm"): (200, {"ok": True, "data": {
+            "status": "confirmed", "handoff_ref": "FH-0001"}}),
         ("GET", "/shop/acme/orders/SO-1"): (200, {"ok": True, "data": {
-            "status": "pending", "payment_state": "awaiting_payment"}}),
+            "status": "confirmed", "payment_state": "awaiting_payment"}}),
     })
-    r = vso.verify(BASE, "acme")
+    r = vso.verify(BASE, "acme", MERCHANT_TOKEN)
     assert r["opened"] is False
-    assert r["steps"][3]["step"] == "4-ready-for-fulfillment"
+    assert r["steps"][3]["step"] == "4-enter-fulfillment"
 
 
 def test_cli_exit_codes(monkeypatch, capsys):
     _patch(monkeypatch, {
         ("GET", "/shop/acme/products?limit=5"): (200, {"ok": True, "data": []}),
     })
-    assert vso.main(["--base", BASE, "--tenant", "acme"]) == 1
+    # 缺商家令牌 = 判不出（不是「没开张」）：脚本 SystemExit 并说明缺什么。
+    with pytest.raises(SystemExit):
+        vso.main(["--base", BASE, "--tenant", "acme"])
+    assert vso.main(["--base", BASE, "--tenant", "acme",
+                     "--merchant-token", MERCHANT_TOKEN]) == 1
 
     _patch(monkeypatch, {
         ("GET", "/shop/acme/products?limit=5"): (200, {"ok": True, "data": [PRODUCT]}),
         ("POST", "/shop/acme/orders"): (200, {"ok": True, "data": {
             "order_ref": "SO-1", "amount_total": "88", "currency": "CNY",
             "settlement_mode": "prepaid", "payment_state": "awaiting_payment"}}),
-        ("POST", "/shop/acme/orders/SO-1/payment"): (200, {"ok": True, "data": {
+        ("POST", "/shop/acme/merchant/orders/SO-1/payment"): (200, {"ok": True, "data": {
             "received": True, "requires_posting": False}}),
+        ("POST", "/shop/acme/merchant/orders/SO-1/confirm"): (200, {"ok": True, "data": {
+            "status": "confirmed", "handoff_ref": "FH-0001"}}),
         ("GET", "/shop/acme/orders/SO-1"): (200, {"ok": True, "data": {
-            "status": "pending", "payment_state": "received"}}),
+            "status": "confirmed", "payment_state": "received"}}),
     })
     capsys.readouterr()          # 清掉上一次非 json 调用的输出
-    assert vso.main(["--base", BASE, "--tenant", "acme", "--json"]) == 0
+    assert vso.main(["--base", BASE, "--tenant", "acme", "--json",
+                     "--merchant-token", MERCHANT_TOKEN]) == 0
     assert json.loads(capsys.readouterr().out)["opened"] is True
