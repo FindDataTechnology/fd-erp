@@ -350,6 +350,13 @@ def main(argv: list[str] | None = None) -> int:
             if not ok_gen:
                 failed.append(f"{name}: {gen_reason}")
                 continue
+            if tenant.get("default"):
+                # 根快照与默认店保持一致（门禁按根快照重生成比对产物）
+                try:
+                    (FD_ERP / "shared" / "storefront-snapshot.json").write_bytes(
+                        (SNAP_DIR / f"{name}.json").read_bytes())
+                except OSError:
+                    pass
             rows.append({"tenant": name,
                          "title": str(tenant.get("title") or name),
                          "url": f"/shop/{name}/",
