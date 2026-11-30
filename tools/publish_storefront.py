@@ -113,6 +113,16 @@ def write_sitemap(rows: list[dict], base_url: str) -> Path:
             continue
         urls.append(f"{base}{r['url']}")
         urls.append(f"{base}{r['url']}merchant/")
+        # 单品页（change storefront-product-pages）：按该店快照列在售商品
+        snap = SNAP_DIR / f"{r['tenant']}.json"
+        try:
+            products = (json.loads(snap.read_text(encoding="utf-8")).get("products") or [])
+        except (OSError, json.JSONDecodeError):
+            products = []
+        for p in products:
+            code = str(p.get("productId") or "").strip()
+            if code:
+                urls.append(f"{base}{r['url']}p/{code}/")
     items = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
     body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'

@@ -133,6 +133,15 @@ white-space:nowrap;vertical-align:top;}}
 border:1px solid var(--rule);border-radius:999px;background:none;color:var(--ink2);cursor:pointer;}}
 .card .variants .vchip.is-sel{{border-color:var(--accent);color:var(--accent);}}
 .card .stock{{display:block;font-size:12px;color:var(--ink3);margin-top:4px;}}
+.gallery .main{{width:100%;max-height:420px;object-fit:contain;display:block;
+background:color-mix(in srgb,var(--rule) 50%,var(--paper));}}
+.gallery .ph{{height:240px;background:color-mix(in srgb,var(--rule) 40%,var(--paper));}}
+.gallery .thumbs{{display:flex;gap:6px;margin-top:6px;overflow-x:auto;}}
+.gallery .thumb{{width:56px;height:56px;padding:0;border:1px solid var(--rule);
+background:none;cursor:pointer;flex:0 0 auto;}}
+.gallery .thumb img{{width:100%;height:100%;object-fit:cover;display:block;}}
+.pdetail{{margin-top:20px;}} .pdetail h2{{font-size:22px;}}
+.stock{{font-size:13px;color:var(--ink3);margin-top:6px;}}
 .card .body{{padding:var(--pad);}}
 .card h2{{font-size:16px;font-weight:600;margin:0 0 4px;}}
 .card .cat{{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}}
@@ -272,7 +281,8 @@ def _products_section(products: list[dict], api_base: str) -> str:
             or _rt_render(p.get("description") or "")
         specs = p.get("specs") or {}
         variants = p.get("variants") or []
-        out.append(f'<div class="body"><h2>{_esc(p.get("title"))}</h2>'
+        out.append(f'<div class="body"><h2><a href="p/{code}/">'
+                   f'{_esc(p.get("title"))}</a></h2>'
                    f'<span class="cat">{_esc(p.get("category"))}</span>')
         if desc_html:
             out.append(f'<div class="desc">{desc_html}</div>')
@@ -1190,6 +1200,197 @@ def render(snapshot: dict) -> str:
 
 
 
+def _product_ld(p: dict, site_base: str) -> str:
+    import json as _json
+    stock = p.get("stock")
+    avail = ("https://schema.org/OutOfStock" if stock == 0
+             else "https://schema.org/InStock")
+    ld = {"@context": "https://schema.org", "@type": "Product",
+          "name": p.get("title"),
+          "image": [str(u) for u in (p.get("images") or []) if u],
+          "description": p.get("description") or "",
+          "offers": {"@type": "Offer", "price": str(p.get("unit_price")),
+                     "priceCurrency": p.get("currency") or "CNY",
+                     "availability": avail}}
+    return _json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")
+
+
+def render_product(snapshot: dict, p: dict) -> str:
+    """单品页：相册/富文本/规格/变体/价格/库存 + Product JSON-LD + 直接下单。"""
+    theme, _ = _theme_of(snapshot)
+    shop = snapshot.get("shop") or {}
+    profile = snapshot.get("profile") or {}
+    title = ((profile.get("shop_title") or "").strip() if profile.get("available") else "") \
+        or shop.get("title") or "网上商店"
+    api_base = str(snapshot.get("api_base") or "").strip()
+    tenant = str(snapshot.get("tenant") or "").strip()
+    code = _esc(p.get("productId"))
+    ptitle = _esc(p.get("title"))
+    stock = p.get("stock")
+    images = [str(u) for u in (p.get("images") or []) if u]
+    desc_html = str(p.get("description_html") or "").strip() \
+        or _rt_render(p.get("description") or "")
+    specs = p.get("specs") or {}
+    variants = [v for v in (p.get("variants") or []) if isinstance(v, dict)]
+    site_base = ""
+    if api_base:
+        from urllib.parse import urlsplit
+        parts = urlsplit(api_base)
+        if parts.scheme and parts.netloc:
+            site_base = f"{parts.scheme}://{parts.netloc}"
+    og_image = images[0] if images else ""
+    if og_image.startswith("/") and site_base:
+        og_image = site_base + og_image
+
+    gallery = ""
+    if images:
+        thumbs = "".join(
+            f'<button type="button" class="thumb" data-src="{_esc(u)}">'
+            f'<img src="{_esc(u)}" alt="" loading="lazy"></button>'
+            for u in images[:8])
+        gallery = ('<div class="gallery"><img class="main" src="' + _esc(images[0])
+                   + '" alt="' + ptitle + '">'
+                   + (f'<div class="thumbs">{thumbs}</div>' if len(images) > 1 else "")
+                   + "</div>")
+    else:
+        gallery = '<div class="gallery"><div class="ph" aria-hidden="true"></div></div>'
+
+    specs_html = ""
+    if isinstance(specs, dict) and specs:
+        rows = "".join(f'<tr><th scope="row">{_esc(k)}</th><td>{_esc(v)}</td></tr>'
+                       for k, v in specs.items())
+        specs_html = f'<table class="specs"><tbody>{rows}</tbody></table>'
+
+    variant_sel = ""
+    if variants:
+        opts = "".join(
+            f'<option value="{_esc(v.get("id"))}" data-price="{_esc(v.get("price"))}"'
+            + (' disabled' if v.get("sellable") is False else '')
+            + f'>{_esc(v.get("label") or v.get("id"))}'
+            + (f' · {_esc(v.get("price"))}' if v.get("price") else "") + '</option>'
+            for v in variants)
+        variant_sel = ('<label for="pv-variant">规格</label>'
+                       f'<select id="pv-variant">{opts}</select>')
+
+    stock_line = f'<p class="stock" id="pv-stock">库存 {stock}</p>' if stock is not None else ""
+    sold_out = (stock == 0)
+    form = ("" if sold_out else f"""
+<form class="order" id="pv-form">
+  <h2>立即下单</h2>
+  <div class="hint">预付单：钱进本店自有账户，平台不经手资金；金额以服务端为准。</div>
+  {variant_sel}
+  <label for="pv-qty">数量</label><input id="pv-qty" type="number" min="1" max="999" value="1">
+  <div class="row">
+    <div><label for="pv-name">收货人</label><input id="pv-name" required></div>
+    <div><label for="pv-phone">联系电话</label><input id="pv-phone" required></div>
+  </div>
+  <label for="pv-addr">收货地址</label><input id="pv-addr">
+  <label for="pv-coupon">优惠码（可选）</label><input id="pv-coupon" autocomplete="off">
+  <button type="submit" id="pv-submit">提交订单</button>
+  <div id="pv-result" class="result" role="status" aria-live="polite"></div>
+</form>""")
+    if sold_out:
+        form = '<div class="empty"><strong>已售罄</strong><span>该商品当前无可售库存。</span></div>'
+
+    script = r"""
+<script>
+(function () {
+  var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
+  var code = document.body.dataset.product || "";
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("pv-form");
+  function track(kind, extra) {
+    if (!API || !tenant) return;
+    try { var b = { kind: kind, session: "pv-" + Math.random().toString(36).slice(2, 10) };
+      if (extra) { if (extra.productId) b.productId = extra.productId; if (extra.orderRef) b.orderRef = extra.orderRef; }
+      fetch(API + "/shop/" + encodeURIComponent(tenant) + "/events", { method: "POST", keepalive: true,
+        headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).catch(function(){}); } catch (e) {}
+  }
+  track("product_view", { productId: code });
+  // 自更新：价格/库存/售罄/下架
+  if (API && tenant && code) {
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/" + encodeURIComponent(code),
+          { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (body) {
+        if (!body || !body.ok) { var pe = $("pv-form"); if (pe) pe.innerHTML = "<strong>已下架或不可售</strong>"; return; }
+        var d = body.data, st = $("pv-stock");
+        var priceEl = $("pv-price"); if (priceEl) priceEl.textContent = d.unit_price + " " + d.currency;
+        if (st) { if (d.stock == null) { st.hidden = true; } else { st.hidden = false; st.textContent = "库存 " + d.stock; } }
+        if (d.stock === 0 && form) { form.innerHTML = "<strong>已售罄</strong>"; }
+      }).catch(function () {});
+  }
+  if (form) form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var out = $("pv-result");
+    var line = { productId: code, qty: parseInt(($("pv-qty") || {}).value || "0", 10) };
+    var sel = $("pv-variant"); if (sel && sel.value) line.variantId = sel.value;
+    if (!API || !tenant) { out.className = "err"; out.textContent = "本页未配置接口地址"; return; }
+    if (!line.qty || line.qty < 1) { out.className = "err"; out.textContent = "数量无效"; return; }
+    var body = { lines: [line], shipTo: {
+      name: (($("pv-name")||{}).value||"").trim(),
+      phone: (($("pv-phone")||{}).value||"").trim(),
+      address: (($("pv-addr")||{}).value||"").trim() } };
+    var cc = (($("pv-coupon")||{}).value||"").trim(); if (cc) body.couponCode = cc;
+    out.className = ""; out.textContent = "提交中…";
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders", {
+      method: "POST", headers: { "content-type": "application/json",
+        "idempotency-key": "pv-" + Date.now() + "-" + Math.random().toString(36).slice(2) },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json().then(function (b) { return [r, b]; }); })
+      .then(function (pr) {
+        var res = pr[0], b = pr[1];
+        if (!res.ok || !b.ok) { var e = (b && b.error) || {}; out.className = "err"; out.textContent = "下单未成功：" + (e.message || res.status); return; }
+        var d = b.data;
+        out.className = "ok";
+        out.textContent = "已受理。订单号 " + d.order_ref + "，金额 " + d.amount_total + " " + d.currency
+          + "。凭单号到店铺「查询订单」查看进度。";
+        track("order_created", { orderRef: d.order_ref });
+        var back = document.createElement("p");
+        var a = document.createElement("a");
+        a.href = "/shop/" + encodeURIComponent(tenant) + "/?order=" + encodeURIComponent(d.order_ref);
+        a.textContent = "去查单 / 返回店铺"; back.appendChild(a); out.appendChild(back);
+      }).catch(function (e) { out.className = "err"; out.textContent = "网络错误：" + (e && e.message ? e.message : e); });
+  });
+  [].slice.call(document.querySelectorAll(".gallery .thumb")).forEach(function (b) {
+    b.addEventListener("click", function () {
+      var m = document.querySelector(".gallery .main"); if (m) m.src = b.getAttribute("data-src");
+    });
+  });
+})();
+</script>"""
+
+    ld = _product_ld(p, site_base)
+    nl = "".join([
+        '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<meta name="referrer" content="no-referrer">',
+        f'<meta name="description" content="{ptitle} · {_esc(title)}">',
+        f'<meta property="og:title" content="{ptitle} · {_esc(title)}">',
+        f'<meta property="og:description" content="{ptitle}">',
+        *([f'<meta property="og:image" content="{_esc(og_image)}">'] if og_image else []),
+        f'<title>{ptitle} · {_esc(title)}</title><style>{_css(theme)}</style>',
+        f'<script type="application/ld+json" id="product-jsonld">{ld}</script>',
+        f'</head><body class="preset-{_esc(theme["preset"])}" data-api="{_esc(api_base)}"'
+        f' data-tenant="{_esc(tenant)}" data-product="{code}"><div class="wrap">',
+        f'<header><h1><a href="/shop/{_esc(tenant)}/">{_esc(title)}</a></h1>'
+        f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
+        gallery,
+        f'<section class="pdetail"><h2>{ptitle}</h2>',
+        (f'<div class="desc">{desc_html}</div>' if desc_html else ""),
+        specs_html,
+        f'<div class="price" id="pv-price">{_esc(p.get("unit_price"))} '
+        f'<small>{_esc(p.get("currency"))}</small></div>',
+        stock_line,
+        '</section>',
+        form,
+        '<div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div>',
+        '</div>', script,
+        '</body></html>',
+    ])
+    return nl + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="店面静态产物生成器（只读快照）")
     ap.add_argument("--snapshot", default=str(SNAPSHOT))
@@ -1221,7 +1422,17 @@ def main(argv: list[str] | None = None) -> int:
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page, encoding="utf-8")
-    print(f"写入 {target}（{len(page)} 字节，{len(snapshot.get('products') or [])} 件商品）")
+    # 单品页（change storefront-product-pages）：逐件写 p/<code>/index.html
+    n_prod = 0
+    for p in snapshot.get("products") or []:
+        code = str(p.get("productId") or "").strip()
+        if not code:
+            continue
+        pdir = Path(args.out) / "p" / code
+        pdir.mkdir(parents=True, exist_ok=True)
+        (pdir / "index.html").write_text(render_product(snapshot, p), encoding="utf-8")
+        n_prod += 1
+    print(f"写入 {target}（{len(page)} 字节，{len(snapshot.get('products') or [])} 件商品，单品页 {n_prod}）")
     return 0
 
 
