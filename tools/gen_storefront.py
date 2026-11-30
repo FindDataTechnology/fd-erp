@@ -154,6 +154,7 @@ background:none;cursor:pointer;flex:0 0 auto;}}
 .review{{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}}
 .review .rev-h{{margin:0 0 2px;color:var(--accent);}}
 .reviews textarea,.reviews input{{width:100%;}}
+.review .rev-reply{{color:var(--ink2);background:color-mix(in srgb,var(--rule) 20%,var(--paper));padding:4px 8px;border-radius:2px;}}
 .review .rev-img{{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}}
 .related{{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}}
 .related h2{{font-size:17px;margin:0 0 10px;}}
@@ -1592,6 +1593,10 @@ def render_product(snapshot: dict, p: dict) -> str:
           h.textContent = "★".repeat(it.rating) + " " + String(it.created_at).slice(0, 10);
           d.appendChild(h);
           if (it.text) { var p = document.createElement("p"); p.textContent = it.text; d.appendChild(p); }
+          if (it.merchant_reply) {
+            var rp = document.createElement("p"); rp.className = "rev-reply";
+            rp.textContent = "商家回复：" + it.merchant_reply; d.appendChild(rp);
+          }
           if (it.image) {
             var im = document.createElement("img"); im.src = it.image; im.alt = "";
             im.loading = "lazy"; im.className = "rev-img"; im.referrerPolicy = "no-referrer";
