@@ -44,8 +44,9 @@ border-radius:2px;background:none;cursor:pointer;flex:0 0 auto;}
 white-space:nowrap;vertical-align:top;}
 .card table.specs td{color:var(--ink2);padding:3px 0;}
 .card .variants{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
-.card .vchip{font-size:12px;padding:3px 8px;border:1px solid var(--rule);border-radius:999px;
-color:var(--ink2);}
+.card .variants .vchip{margin-top:0;width:auto;font-size:12px;padding:3px 8px;
+border:1px solid var(--rule);border-radius:999px;background:none;color:var(--ink2);cursor:pointer;}
+.card .variants .vchip.is-sel{border-color:var(--accent);color:var(--accent);}
 .card .body{padding:var(--pad);}
 .card h2{font-size:16px;font-weight:600;margin:0 0 4px;}
 .card .cat{display:block;color:var(--ink3);font-size:12px;letter-spacing:.08em;}
@@ -139,6 +140,8 @@ body.preset-market .cat{text-transform:uppercase;}
 <label class="sr-only" for="filter-q">搜索商品</label>
 <input id="filter-q" type="search" placeholder="搜索商品名或类目" autocomplete="off">
 <div class="chips"><button type="button" class="chip is-on" data-cat="">全部</button><button type="button" class="chip" data-cat="饮品">饮品</button><button type="button" class="chip" data-cat="耗材">耗材</button></div>
+<label class="sr-only" for="sort-select">排序</label>
+<select id="sort-select" aria-label="排序"><option value="">默认顺序</option><option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option><option value="title">按名称</option></select>
 </div>
 <div class="grid" id="product-grid">
 <article class="card" data-product="SKU-DEMO-001" data-name="矿泉水 550ml" data-category="饮品" data-price="128" data-currency="CNY">
@@ -146,7 +149,7 @@ body.preset-market .cat{text-transform:uppercase;}
 <div class="body"><h2>矿泉水 550ml</h2><span class="cat">饮品</span>
 <p class="desc">取自深层岩泉，瓶身 550ml，整箱更划算。开盖即饮，冷藏风味更佳。</p>
 <table class="specs"><tbody><tr><th scope="row">净含量</th><td>550ml</td></tr><tr><th scope="row">水源</th><td>天然矿泉水</td></tr><tr><th scope="row">保质期</th><td>18 个月</td></tr></tbody></table>
-<div class="variants" aria-label="可选规格"><span class="vchip">单瓶 · 2.50</span><span class="vchip">整箱 24 瓶 · 56.00</span></div>
+<div class="variants" aria-label="可选规格"><button type="button" class="vchip" data-product="SKU-DEMO-001" data-variant="single" data-vprice="2.50" data-vlabel="单瓶">单瓶 · 2.50</button><button type="button" class="vchip" data-product="SKU-DEMO-001" data-variant="case" data-vprice="56.00" data-vlabel="整箱 24 瓶">整箱 24 瓶 · 56.00</button></div>
 <div class="price">128<small>CNY</small></div><button type="button" data-add="SKU-DEMO-001">加入</button></div>
 </article>
 <article class="card" data-product="SKU-DEMO-002" data-name="苏打水 380ml" data-category="饮品" data-price="66" data-currency="CNY">
@@ -154,7 +157,7 @@ body.preset-market .cat{text-transform:uppercase;}
 <div class="body"><h2>苏打水 380ml</h2><span class="cat">饮品</span>
 <p class="desc">零糖苏打水，气泡细腻，佐餐解腻。</p>
 <table class="specs"><tbody><tr><th scope="row">净含量</th><td>380ml</td></tr><tr><th scope="row">口味</th><td>原味</td></tr><tr><th scope="row">保质期</th><td>12 个月</td></tr></tbody></table>
-<div class="variants" aria-label="可选规格"><span class="vchip">单瓶 · 3.20</span></div>
+<div class="variants" aria-label="可选规格"><button type="button" class="vchip" data-product="SKU-DEMO-002" data-variant="single" data-vprice="3.20" data-vlabel="单瓶">单瓶 · 3.20</button></div>
 <div class="price">66<small>CNY</small></div><button type="button" data-add="SKU-DEMO-002">加入</button></div>
 </article>
 <article class="card" data-product="SKU-DEMO-003" data-name="纸杯 200 只" data-category="耗材" data-price="299" data-currency="CNY">
@@ -265,13 +268,35 @@ body.preset-market .cat{text-transform:uppercase;}
   var cards = [].slice.call(document.querySelectorAll("#product-grid .card"));
   var catalog = {};
   cards.forEach(function (c) {
-    catalog[c.dataset.product] = {
+    var base = {
       name: c.dataset.name || c.dataset.product,
       category: c.dataset.category || "",
       price: c.dataset.price || "",
-      currency: c.dataset.currency || ""
+      currency: c.dataset.currency || "",
+      variants: {}
     };
+    [].slice.call(c.querySelectorAll(".vchip")).forEach(function (v) {
+      base.variants[v.dataset.variant] = {
+        label: v.dataset.vlabel || v.dataset.variant,
+        price: v.dataset.vprice || ""
+      };
+    });
+    catalog[c.dataset.product] = base;
   });
+  var selectedVariant = {};   // productId → variantId（无则基础款）
+  function lineKey(id, vid) { return vid ? id + "::" + vid : id; }
+  function linePrice(id, vid) {
+    var it = catalog[id];
+    if (!it) return "";
+    if (vid && it.variants[vid] && it.variants[vid].price) return it.variants[vid].price;
+    return it.price;
+  }
+  function lineName(id, vid) {
+    var it = catalog[id];
+    if (!it) return id;
+    if (vid && it.variants[vid]) return it.name + " · " + it.variants[vid].label;
+    return it.name;
+  }
 
   // ---- 过滤 ----
   var q = $("filter-q"), chips = [].slice.call(document.querySelectorAll(".chip"));
@@ -304,12 +329,30 @@ body.preset-market .cat{text-transform:uppercase;}
     applyFilter();
   });
 
-  // ---- 购物车（只存商品与数量）----
+  // 排序：对同一可售集合重排（与读面 sort 同口径），不改价格/集合
+  var sortSel = $("sort-select");
+  if (sortSel) sortSel.addEventListener("change", function () {
+    var grid = $("product-grid");
+    if (!grid) return;
+    var mode = sortSel.value;
+    var list = cards.slice();
+    if (mode === "price_asc") list.sort(function (a, b) { return parseFloat(a.dataset.price) - parseFloat(b.dataset.price); });
+    else if (mode === "price_desc") list.sort(function (a, b) { return parseFloat(b.dataset.price) - parseFloat(a.dataset.price); });
+    else if (mode === "title") list.sort(function (a, b) { return String(a.dataset.name).localeCompare(String(b.dataset.name), "zh"); });
+    list.forEach(function (c) { grid.appendChild(c); });
+    applyFilter();
+  });
+
+  // ---- 购物车（商品 + 变体 + 数量；收货信息永不落本地）----
   var cart = readStore("cart");
   if (!Array.isArray(cart)) cart = [];
-  cart = cart.filter(function (l) {
-    return l && catalog[l.productId] &&
-      typeof l.qty === "number" && l.qty >= 1 && l.qty <= QTY_MAX;
+  cart = cart.map(function (l) {
+    if (!l) return null;
+    var id = l.id || l.productId || "";
+    var vid = l.vid || l.variantId || "";
+    return { id: id, vid: vid, qty: l.qty };
+  }).filter(function (l) {
+    return l && catalog[l.id] && typeof l.qty === "number" && l.qty >= 1 && l.qty <= QTY_MAX;
   });
   var cartList = $("cart-lines"), cartEmpty = $("cart-empty"), cartClear = $("cart-clear");
   var cartTotal = $("cart-total");
@@ -318,16 +361,16 @@ body.preset-market .cat{text-transform:uppercase;}
     if (!cartList) return;
     cartList.textContent = "";
     cart.forEach(function (line) {
-      var item = catalog[line.productId];
+      var item = catalog[line.id];
       var li = document.createElement("li");
       li.className = "cart-line";
       var name = document.createElement("span");
       name.className = "cart-name";
-      name.textContent = item.name;
+      name.textContent = lineName(line.id, line.vid);
       var qty = document.createElement("input");
       qty.type = "number"; qty.min = "1"; qty.max = String(QTY_MAX);
       qty.value = String(line.qty);
-      qty.setAttribute("aria-label", item.name + " 数量");
+      qty.setAttribute("aria-label", lineName(line.id, line.vid) + " 数量");
       qty.addEventListener("change", function () {
         var v = parseInt(qty.value, 10);
         if (!v || v < 1) v = 1;
@@ -336,7 +379,7 @@ body.preset-market .cat{text-transform:uppercase;}
       });
       var price = document.createElement("span");
       price.className = "cart-price";
-      price.textContent = item.price + " " + item.currency;
+      price.textContent = linePrice(line.id, line.vid) + " " + (item.currency || "");
       var del = document.createElement("button");
       del.type = "button"; del.className = "linklike"; del.textContent = "删除";
       del.addEventListener("click", function () {
@@ -353,9 +396,9 @@ body.preset-market .cat{text-transform:uppercase;}
       else {
         var sum = 0, cur = "";
         cart.forEach(function (l) {
-          var it = catalog[l.productId];
-          sum += (parseFloat(it.price) || 0) * l.qty;
-          cur = it.currency || cur;
+          var it = catalog[l.id];
+          sum += (parseFloat(linePrice(l.id, l.vid)) || 0) * l.qty;
+          cur = (it && it.currency) || cur;
         });
         cartTotal.hidden = false;
         cartTotal.textContent = "合计约 " + (Math.round(sum * 100) / 100) + " " + cur +
@@ -363,11 +406,12 @@ body.preset-market .cat{text-transform:uppercase;}
       }
     }
   }
-  function addToCart(id) {
+  function addToCart(id, vid) {
     if (!catalog[id]) return;
-    var hit = cart.filter(function (l) { return l.productId === id; })[0];
+    vid = vid || "";
+    var hit = cart.filter(function (l) { return l.id === id && l.vid === vid; })[0];
     if (hit) { hit.qty = Math.min(QTY_MAX, hit.qty + 1); }
-    else { cart.push({ productId: id, qty: 1 }); }
+    else { cart.push({ id: id, vid: vid, qty: 1 }); }
     persistCart(); renderCart();
     track("cart_add", { productId: id });
   }
@@ -380,6 +424,23 @@ body.preset-market .cat{text-transform:uppercase;}
       });
     });
   });
+  // 变体选择：同卡内单选；回车/空格也可（button 原生）
+  [].slice.call(document.querySelectorAll(".vchip")).forEach(function (v) {
+    v.addEventListener("click", function () {
+      var pid = v.dataset.product, vid = v.dataset.variant || "";
+      var cur = selectedVariant[pid];
+      selectedVariant[pid] = (cur === vid) ? "" : vid;   // 再点取消，回基础款
+      var card = v.closest(".card");
+      [].slice.call(card.querySelectorAll(".vchip")).forEach(function (x) {
+        x.classList.toggle("is-sel", x.dataset.variant === selectedVariant[pid]);
+      });
+      var priceEl = card.querySelector(".price");
+      if (priceEl) {
+        var sel = selectedVariant[pid];
+        priceEl.firstChild.nodeValue = linePrice(pid, sel);
+      }
+    });
+  });
   // 商品查看：点卡片即记一次（无 cookie，仅本会话）
   [].slice.call(document.querySelectorAll("#product-grid .card")).forEach(function (c) {
     c.addEventListener("click", function () {
@@ -387,7 +448,10 @@ body.preset-market .cat{text-transform:uppercase;}
     });
   });
   [].slice.call(document.querySelectorAll("[data-add]")).forEach(function (btn) {
-    btn.addEventListener("click", function () { addToCart(btn.getAttribute("data-add")); });
+    btn.addEventListener("click", function () {
+      var id = btn.getAttribute("data-add");
+      addToCart(id, selectedVariant[id] || "");
+    });
   });
   if (cartClear) cartClear.addEventListener("click", function () {
     cart = []; persistCart(); renderCart();
@@ -524,7 +588,11 @@ body.preset-market .cat{text-transform:uppercase;}
   var orderForm = $("order-form"), orderOut = $("order-result");
   var copyBtn = $("copy-link"), lastRef = "";
   function orderLines() {
-    if (cart.length) return cart.map(function (l) { return { productId: l.productId, qty: l.qty }; });
+    if (cart.length) return cart.map(function (l) {
+      var o = { productId: l.id, qty: l.qty };
+      if (l.vid) o.variantId = l.vid;
+      return o;
+    });
     var code = (($("line-code") || {}).value || "").trim();
     var qty = parseInt((($("line-qty") || {}).value || "0"), 10);
     if (!code || !catalog[code] || !qty || qty < 1 || qty > QTY_MAX) return null;
