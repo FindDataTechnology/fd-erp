@@ -1457,6 +1457,7 @@ def render(snapshot: dict) -> str:
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         '<meta name="referrer" content="no-referrer">',
+        *([f'<link rel="canonical" href="{_site_base(api_base)}/shop/{_esc(tenant)}/">'] if _site_base(api_base) else []),
         f'<meta name="description" content="{_esc(desc)}">',
         f'<meta property="og:title" content="{_esc(title)}">',
         f'<meta property="og:description" content="{_esc(desc)}">',
@@ -1496,6 +1497,12 @@ def render(snapshot: dict) -> str:
 
 
 
+def _site_base(api_base: str) -> str:
+    from urllib.parse import urlsplit
+    parts = urlsplit(api_base or "")
+    return f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else ""
+
+
 def _cat_slug(category: str) -> str:
     return (str(category or "").strip().encode("utf-8").hex() or "all")
 
@@ -1511,11 +1518,13 @@ def render_shop_page(snapshot: dict, slug: str, heading: str, body_md: str) -> s
     title = ((profile.get("shop_title") or "").strip() if profile.get("available") else "") \
         or shop.get("title") or "网上商店"
     tenant = str(snapshot.get("tenant") or "").strip()
+    api_base = str(snapshot.get("api_base") or "").strip()
     body_html = _rt_render(body_md)
     return "\n".join([
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         '<meta name="referrer" content="no-referrer">',
+        *([f'<link rel="canonical" href="{_site_base(api_base)}/shop/{_esc(tenant)}/pages/{slug}/">'] if _site_base(api_base) else []),
         f'<title>{_esc(heading)} · {_esc(title)}</title><style>{_css(theme)}</style>',
         '</head>',
         f'<body class="preset-{_esc(theme["preset"])}"><div class="wrap">',
@@ -1574,6 +1583,7 @@ def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         '<meta name="referrer" content="no-referrer">',
+        *([f'<link rel="canonical" href="{site_base}/shop/{_esc(tenant)}/c/{_cat_slug(category)}/">'] if site_base else []),
         f'<title>{ctitle} · {_esc(title)}</title><style>{_css(theme)}</style>',
         f'<script type="application/ld+json" id="category-jsonld">{ld}</script>',
         '</head>',
@@ -2029,6 +2039,7 @@ def render_product(snapshot: dict, p: dict) -> str:
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         '<meta name="referrer" content="no-referrer">',
+        *([f'<link rel="canonical" href="{site_base}/shop/{_esc(tenant)}/p/{code}/">'] if site_base else []),
         f'<meta name="description" content="{ptitle} · {_esc(title)}">',
         f'<meta property="og:title" content="{ptitle} · {_esc(title)}">',
         f'<meta property="og:description" content="{ptitle}">',

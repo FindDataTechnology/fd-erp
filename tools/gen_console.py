@@ -796,6 +796,16 @@ SCRIPT = r"""
         if (lowN) { ls.hidden = false; ls.textContent = "⚠ 低库存 " + lowN + " 项，尽快补货"; }
         else { ls.hidden = true; ls.textContent = ""; }
       }
+      var canTb = $("rep-cancel");
+      if (canTb) {
+        canTb.textContent = "";
+        (b.data.cancellations || []).forEach(function (x) {
+          var tr = document.createElement("tr");
+          [x.reason, String(x.count)].forEach(function (v) {
+            var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+          }); canTb.appendChild(tr);
+        });
+      }
       var cpnTb = $("rep-cpn");
       if (cpnTb) {
         cpnTb.textContent = "";
@@ -907,6 +917,24 @@ SCRIPT = r"""
         a.download = "orders-" + tenant + ".csv";
         a.click();
       }).catch(function () { msg("导出失败"); });
+  }
+
+  function importStock() {
+    var txt = ($("stock-import").value || "").trim(), msg = $("stock-import-msg");
+    if (!txt) { if (msg) msg.textContent = "粘贴 code,qty 行"; return; }
+    var items = [];
+    txt.split("\n").forEach(function (ln) {
+      var parts = ln.split(",");
+      if (parts.length < 2) return;
+      var code = parts[0].trim(), q = parseInt(parts[1].trim(), 10);
+      if (code && !isNaN(q) && q >= 0) items.push({ code: code, qty: q });
+    });
+    if (!items.length) { if (msg) msg.textContent = "没有可解析的行"; return; }
+    api("/merchant/stock", { method: "PUT", body: { items: items } }).then(function (pair) {
+      var b = pair[1];
+      if (msg) msg.textContent = b.ok ? ("已导入 " + items.length + " 条") : ((b.error && b.error.message) || "失败");
+      if (b.ok) { $("stock-import").value = ""; loadStock(); loadStockHistory(); }
+    });
   }
 
   function loadStockHistory() {
@@ -1161,6 +1189,7 @@ SCRIPT = r"""
   $("ct-file").addEventListener("change", function () { uploadImage(this.files && this.files[0]); });
   $("stock-save").addEventListener("click", saveStock);
   $("export-products").addEventListener("click", exportProducts);
+  $("stock-import-btn").addEventListener("click", importStock);
   $("pr-create").addEventListener("click", createPromo);
   $("sc-save").addEventListener("click", saveShopCtl);
   $("ch-stage").addEventListener("click", stageChange);
@@ -1291,6 +1320,10 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <p><button type="button" id="stock-save">保存库存</button>
        <button type="button" class="ghost" id="export-products">导出商品 CSV</button>
        <span class="hint" id="stock-msg"></span></p>
+    <label for="stock-import">批量导入库存（每行 code,qty）</label>
+    <textarea id="stock-import" rows="3" placeholder="SKU-1,10&#10;SKU-2,5"></textarea>
+    <p><button type="button" class="ghost" id="stock-import-btn">导入</button>
+       <span class="hint" id="stock-import-msg"></span></p>
     <h3>最近库存变更</h3>
     <table><thead><tr><th scope="col">时间</th><th scope="col">动作</th>
       <th scope="col">商品/变体</th><th scope="col">数量</th></tr></thead>
@@ -1350,6 +1383,9 @@ def render(tenant: str, api_base: str, title: str) -> str:
       <div><h3>流量来源（30 天浏览）</h3>
         <table><thead><tr><th scope="col">来源</th><th scope="col">浏览</th></tr></thead>
           <tbody id="rep-src"></tbody></table></div>
+      <div><h3>取消原因（30 天）</h3>
+        <table><thead><tr><th scope="col">原因</th><th scope="col">次数</th></tr></thead>
+          <tbody id="rep-cancel"></tbody></table></div>
       <div><h3>券/满减使用（30 天）</h3>
         <table><thead><tr><th scope="col">类型</th><th scope="col">名称</th>
           <th scope="col">次数</th></tr></thead><tbody id="rep-cpn"></tbody></table></div>

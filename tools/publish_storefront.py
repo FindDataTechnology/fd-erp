@@ -139,7 +139,9 @@ def write_sitemap(rows: list[dict], base_url: str) -> Path:
                                 ("returns", "returns_policy")):
                 if str(prof.get(field) or "").strip():
                     urls.append(f"{base}{r['url']}pages/{slug}/")
-    items = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
+    from datetime import date as _date
+    lm = _date.today().isoformat()
+    items = "".join(f"<url><loc>{u}</loc><lastmod>{lm}</lastmod></url>" for u in urls)
     body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
             f"{items}</urlset>\n")
