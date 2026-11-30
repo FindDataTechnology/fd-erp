@@ -695,7 +695,7 @@ SCRIPT = r"""
     if (days) {
       body.hours = { days: days.split(",").map(function (x) { return parseInt(x.trim(), 10); }),
                      start: $("sc-start").value, end: $("sc-end").value };
-    } else { body.hours = null; }
+    } else { body.hours = {}; }
     api("/merchant/profile", { method: "PUT", body: body }).then(function (pair) {
       var b = pair[1], m = $("sc-msg");
       if (m) m.textContent = b.ok ? "已保存" : ((b.error && b.error.message) || "失败");
