@@ -1030,8 +1030,8 @@ body.preset-market .cat{text-transform:uppercase;}
         b.dataset.product = card.dataset.product; b.dataset.variant = v.id || "";
         b.dataset.vprice = (v.price != null ? String(v.price) : "");
         b.dataset.vlabel = v.label || v.id || "";
-        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "");
-        if (v.sellable === false) { b.disabled = true; b.style.opacity = ".45"; }
+        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "") + (v.stock === 0 ? " · 售罄" : "");
+        if (v.sellable === false || v.stock === 0) { b.disabled = true; b.style.opacity = ".45"; }
         vbox.appendChild(b);
       });
       bindVariantChips(card);
