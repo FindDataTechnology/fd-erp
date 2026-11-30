@@ -267,13 +267,14 @@ def _products_section(products: list[dict], api_base: str) -> str:
                        + '</div>')
         else:
             out.append('<div class="gallery"><div class="ph" aria-hidden="true"></div></div>')
-        desc = str(p.get("description") or "").strip()
+        desc_html = str(p.get("description_html") or "").strip() \
+            or _rt_render(p.get("description") or "")
         specs = p.get("specs") or {}
         variants = p.get("variants") or []
         out.append(f'<div class="body"><h2>{_esc(p.get("title"))}</h2>'
                    f'<span class="cat">{_esc(p.get("category"))}</span>')
-        if desc:
-            out.append(f'<div class="desc">{_rt_render(desc)}</div>')
+        if desc_html:
+            out.append(f'<div class="desc">{desc_html}</div>')
         if isinstance(specs, dict) and specs:
             rows = "".join(f'<tr><th scope="row">{_esc(k)}</th>'
                            f'<td>{_esc(v)}</td></tr>' for k, v in specs.items())
@@ -587,8 +588,10 @@ def _page_script() -> str:
       });
     });
   });
-  // 变体选择：同卡内单选；回车/空格也可（button 原生）
-  [].slice.call(document.querySelectorAll(".vchip")).forEach(function (v) {
+  // 变体选择：同卡内单选；重建后也复用此绑定
+  function bindChip(v) {
+    if (v.dataset.bound) return;
+    v.dataset.bound = "1";
     v.addEventListener("click", function () {
       var pid = v.dataset.product, vid = v.dataset.variant || "";
       var cur = selectedVariant[pid];
@@ -598,12 +601,15 @@ def _page_script() -> str:
         x.classList.toggle("is-sel", x.dataset.variant === selectedVariant[pid]);
       });
       var priceEl = card.querySelector(".price");
-      if (priceEl) {
-        var sel = selectedVariant[pid];
-        priceEl.firstChild.nodeValue = linePrice(pid, sel);
+      if (priceEl && priceEl.firstChild) {
+        priceEl.firstChild.nodeValue = linePrice(pid, selectedVariant[pid]);
       }
     });
-  });
+  }
+  function bindVariantChips(root) {
+    [].slice.call(root.querySelectorAll(".vchip")).forEach(bindChip);
+  }
+  bindVariantChips(document);
   // 商品查看：点卡片即记一次（无 cookie，仅本会话）
   [].slice.call(document.querySelectorAll("#product-grid .card")).forEach(function (c) {
     c.addEventListener("click", function () {
@@ -713,6 +719,24 @@ def _page_script() -> str:
           var pend = document.createElement("p");
           pend.className = "hint"; pend.textContent = "物流：待发货";
           out.appendChild(pend);
+        }
+        if (d.payment_state !== "received" && d.status !== "cancelled"
+            && d.status !== "confirmed") {
+          var cb = document.createElement("button");
+          cb.type = "button"; cb.className = "ghost"; cb.textContent = "取消订单（未付款）";
+          cb.addEventListener("click", function () {
+            if (!window.confirm("确定取消该订单？")) return;
+            fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders/"
+                  + encodeURIComponent(ref) + "/cancel", {
+              method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ reason: "买家自助取消" })
+            }).then(function (res) { return res.json(); })
+              .then(function (b) {
+                if (b.ok) { queryOrder(ref); }
+                else { out.className = "err"; out.textContent = (b.error && b.error.message) || "取消失败"; }
+              }).catch(function () { out.className = "err"; out.textContent = "取消请求失败"; });
+          });
+          out.appendChild(cb);
         }
         if (d.lines && d.lines.length) {
           var table = document.createElement("table");
@@ -915,6 +939,78 @@ def _page_script() -> str:
     el.textContent = JSON.stringify({ "@context": "https://schema.org",
       "@type": "ItemList", "itemListElement": items });
   }
+  function renderContent(card, p) {
+    var body = card.querySelector(".body");
+    var h2 = card.querySelector("h2");
+    if (h2) h2.textContent = p.title || card.dataset.product;
+    if (p.title) card.dataset.name = p.title;
+    // 详情（服务端已安全渲染）
+    var descEl = card.querySelector(".desc");
+    var dh = (p.description_html || "").trim();
+    if (dh) {
+      if (!descEl) {
+        descEl = document.createElement("div"); descEl.className = "desc";
+        if (body) body.insertBefore(descEl, body.querySelector(".price"));
+      }
+      if (descEl.innerHTML !== dh) descEl.innerHTML = dh;
+    } else if (descEl) { descEl.remove(); }
+    // 主图 + 相册
+    var gallery = card.querySelector(".gallery"), imgs = p.images || [];
+    if (gallery && imgs.length) {
+      gallery.textContent = "";
+      var main = document.createElement("img");
+      main.className = "main"; main.loading = "lazy"; main.src = imgs[0];
+      main.alt = p.title || ""; gallery.appendChild(main);
+      if (imgs.length > 1) {
+        var thumbs = document.createElement("div"); thumbs.className = "thumbs";
+        imgs.slice(0, 6).forEach(function (u, i) {
+          var b = document.createElement("button"); b.type = "button";
+          b.className = "thumb"; b.setAttribute("aria-label", "查看第 " + (i + 1) + " 张图");
+          var im = document.createElement("img"); im.src = u; im.loading = "lazy"; im.alt = "";
+          b.appendChild(im);
+          b.addEventListener("click", function () { main.src = u; });
+          thumbs.appendChild(b);
+        });
+        gallery.appendChild(thumbs);
+      }
+    }
+    // 规格
+    var specs = p.specs || {}, keys = Object.keys(specs);
+    var old = card.querySelector("table.specs");
+    if (keys.length) {
+      var table = old || document.createElement("table");
+      table.className = "specs"; table.textContent = "";
+      var tb = document.createElement("tbody");
+      keys.forEach(function (k) {
+        var tr = document.createElement("tr"), th = document.createElement("th");
+        th.scope = "row"; th.textContent = k;
+        var td = document.createElement("td"); td.textContent = String(specs[k]);
+        tr.appendChild(th); tr.appendChild(td); tb.appendChild(tr);
+      });
+      table.appendChild(tb);
+      if (!old && body) body.insertBefore(table, body.querySelector(".price"));
+    } else if (old) { old.remove(); }
+    // 变体
+    var vs = p.variants || [], vbox = card.querySelector(".variants");
+    if (vs.length) {
+      if (!vbox) {
+        vbox = document.createElement("div"); vbox.className = "variants";
+        vbox.setAttribute("aria-label", "可选规格");
+        if (body) body.insertBefore(vbox, body.querySelector(".price"));
+      }
+      vbox.textContent = "";
+      vs.forEach(function (v) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "vchip";
+        b.dataset.product = card.dataset.product; b.dataset.variant = v.id || "";
+        b.dataset.vprice = (v.price != null ? String(v.price) : "");
+        b.dataset.vlabel = v.label || v.id || "";
+        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "");
+        if (v.sellable === false) { b.disabled = true; b.style.opacity = ".45"; }
+        vbox.appendChild(b);
+      });
+      bindVariantChips(card);
+    } else if (vbox) { vbox.remove(); }
+  }
   function liveRefresh() {
     if (!API || !tenant) return;
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products?limit=500")
@@ -933,6 +1029,7 @@ def _page_script() -> str:
             return;
           }
           if (priceEl && priceEl.firstChild) priceEl.firstChild.nodeValue = p.unit_price;
+          renderContent(c, p);
           var byId = {};
           (p.variants || []).forEach(function (v) { byId[v.id] = v; });
           [].slice.call(c.querySelectorAll(".vchip")).forEach(function (chip) {
@@ -943,6 +1040,7 @@ def _page_script() -> str:
             chip.style.opacity = v.sellable === false ? ".45" : "";
           });
           if (catalog[pid]) {
+            catalog[pid].name = p.title || catalog[pid].name;
             catalog[pid].price = p.unit_price;
             catalog[pid].currency = p.currency || catalog[pid].currency;
             (p.variants || []).forEach(function (v) {

@@ -115,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             {"productId": p.get("productId"), "title": p.get("title"),
              "category": p.get("category"), "images": p.get("images") or [],
              "description": p.get("description") or "",
+             "description_html": p.get("description_html") or "",
              "specs": p.get("specs") or {},
              "variants": p.get("variants") or [],
              "stock": p.get("stock"),
