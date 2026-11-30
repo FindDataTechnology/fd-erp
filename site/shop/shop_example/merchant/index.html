@@ -93,6 +93,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
        <button type="button" class="ghost" id="batch-cancel">批量取消所选（仅未付款）</button>
        <button type="button" class="ghost" id="export-csv">导出 CSV（当前筛选）</button>
        <button type="button" class="ghost" id="export-all-csv">导出全部 CSV</button>
+       <button type="button" class="ghost" id="print-picklist">打印拣货单</button>
        <span class="hint" id="batch-result"></span></p>
     <table><thead><tr><th scope="col">选</th><th scope="col">订单号</th><th scope="col">日期</th>
       <th scope="col">金额</th><th scope="col">到账</th><th scope="col">履约</th></tr></thead>
@@ -213,6 +214,13 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
         <table><thead><tr><th scope="col">商品/变体</th>
           <th scope="col">可售</th></tr></thead><tbody id="rep-low"></tbody></table></div>
     </div>
+  </section>
+
+  <section class="card" id="qa-card">
+    <h2>商品问答</h2>
+    <p class="hint">买家提问待审；批准/回答后公开展示。</p>
+    <table><thead><tr><th scope="col">商品</th><th scope="col">问题</th><th scope="col">回答</th>
+      <th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody id="qa-body"></tbody></table>
   </section>
 
   <section class="card" id="order-detail" hidden>
@@ -491,7 +499,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos(); loadReviewsConsole(); loadShopCtl(); loadReports();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos(); loadReviewsConsole(); loadShopCtl(); loadReports(); loadQuestionsConsole();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -1009,6 +1017,65 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     }).catch(function () {});
   }
 
+  // ---- 商品问答 ----
+  function loadQuestionsConsole() {
+    api("/merchant/questions").then(function (pair) {
+      var b = pair[1], tb = $("qa-body"); if (!tb || !b.ok) return;
+      tb.textContent = "";
+      (b.data.questions || []).slice(-50).reverse().forEach(function (q) {
+        var tr = document.createElement("tr");
+        [q.product_code, q.question, q.answer || "", q.status || "approved"].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        var td = document.createElement("td");
+        if ((q.status || "approved") !== "approved") {
+          var okb = document.createElement("button"); okb.type = "button"; okb.className = "ghost"; okb.textContent = "批准";
+          okb.addEventListener("click", function () { api("/merchant/questions/" + encodeURIComponent(q.id) + "/approve", { method: "POST" }).then(loadQuestionsConsole); });
+          var nob = document.createElement("button"); nob.type = "button"; nob.className = "ghost"; nob.textContent = "驳回";
+          nob.addEventListener("click", function () { api("/merchant/questions/" + encodeURIComponent(q.id) + "/reject", { method: "POST" }).then(loadQuestionsConsole); });
+          td.appendChild(okb); td.appendChild(nob);
+        }
+        var ab = document.createElement("button"); ab.type = "button"; ab.className = "ghost"; ab.textContent = "回答";
+        ab.addEventListener("click", function () {
+          var t = window.prompt("回答内容", q.answer || "");
+          if (t === null || !t.trim()) return;
+          api("/merchant/questions/" + encodeURIComponent(q.id) + "/answer", { method: "POST", body: { answer: t } }).then(loadQuestionsConsole);
+        });
+        td.appendChild(ab); tr.appendChild(td); tb.appendChild(tr);
+      });
+    }).catch(function () {});
+  }
+  // ---- 拣货单 ----
+  function printPicklist() {
+    var q = ($("orders-q").value || "").trim().toLowerCase();
+    var filter = $("orders-filter").value;
+    var rows = allOrders.filter(function (r) { return orderMatches(r, q, filter); });
+    if (!rows.length) { msg("当前筛选无订单"); return; }
+    var picked = rows.slice(0, 100);
+    Promise.all(picked.map(function (r) {
+      return api("/orders/" + encodeURIComponent(r.order_ref))
+        .then(function (pair) { return { ref: r.order_ref, d: pair[1].ok ? pair[1].data : null }; })
+        .catch(function () { return { ref: r.order_ref, d: null }; });
+    })).then(function (items) {
+      var w = window.open("", "_blank");
+      if (!w) { msg("弹窗被拦截"); return; }
+      var html = "<html><head><meta charset='utf-8'><title>拣货单</title>" +
+        "<style>body{font:13px/1.5 sans-serif;padding:20px}table{width:100%;border-collapse:collapse}" +
+        "th,td{border-bottom:1px solid #ccc;padding:6px 8px;text-align:left}</style></head><body>" +
+        "<h2>拣货单（" + items.length + " 单）</h2><table><thead><tr>" +
+        "<th>单号</th><th>收货人</th><th>电话</th><th>商品行</th></tr></thead><tbody>";
+      items.forEach(function (x) {
+        var d = x.d || {};
+        var ship = d.shipped_to || {};
+        var lines = (d.lines || []).map(function (l) { return l.product + "x" + l.qty; }).join("; ");
+        html += "<tr><td>" + x.ref + "</td><td>" + (ship.name || "") + "</td><td>" +
+          ((d.shipped_to || {}).phone || "") + "</td><td>" + lines + "</td></tr>";
+      });
+      html += "</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>";
+      w.document.write(html); w.document.close();
+    });
+  }
+
   function exportAllCsv() {
     var headers = { "X-ERP-Merchant-Token": token, "X-ERP-Tenant": tenant };
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/merchant/orders.csv",
@@ -1070,6 +1137,7 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
   $("batch-cancel").addEventListener("click", batchCancel);
   $("export-csv").addEventListener("click", exportCsv);
   $("export-all-csv").addEventListener("click", exportAllCsv);
+  $("print-picklist").addEventListener("click", printPicklist);
   $("theme-reset").addEventListener("click", resetTheme);
   $("range-today").addEventListener("click", function () { setRange(0); });
   $("range-7d").addEventListener("click", function () { setRange(7); });

@@ -61,6 +61,10 @@ background:none;cursor:pointer;flex:0 0 auto;}
 .review .rev-h{margin:0 0 2px;color:var(--accent);}
 .reviews textarea,.reviews input{width:100%;}
 .review .rev-reply{color:var(--ink2);background:color-mix(in srgb,var(--rule) 20%,var(--paper));padding:4px 8px;border-radius:2px;}
+.qa{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}
+.qa-item{padding:8px 0;border-bottom:1px solid var(--rule);}
+.qa-q{margin:0 0 2px;font-weight:600;}
+.qa-a{margin:0;color:var(--ink2);}
 .review .rev-img{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}
 .catnav{margin-top:8px;font-size:13px;color:var(--ink3);}
 .catnav a{margin-right:10px;color:var(--accent);}
@@ -175,7 +179,7 @@ body.preset-market .cat{text-transform:uppercase;}
   <label for="pv-coupon">优惠码（可选）</label><input id="pv-coupon" autocomplete="off">
   <button type="submit" id="pv-submit">提交订单</button>
   <div id="pv-result" class="result" role="status" aria-live="polite"></div>
-</form><section class="reviews" id="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div><form id="pv-rev-form"><label for="pv-rev-r">评分</label><select id="pv-rev-r"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label for="pv-rev-t">评价（可选）</label><textarea id="pv-rev-t" rows="2" maxlength="500"></textarea><label for="pv-rev-imgs">图片 URL（每行一个，最多 3）</label><textarea id="pv-rev-imgs" rows="2" placeholder="https://… 或 /shop-api/…"></textarea><button type="submit">提交评价</button><div id="pv-rev-msg" class="hint"></div></form></section><section class="related"><h2>相关商品</h2><ul><li><a href="../SKU-DEMO-002/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-002.svg" alt="" loading="lazy"><span class="rt">苏打水 380ml</span><span class="rp">66 CNY</span></a></li><li><a href="../SKU-DEMO-003/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-003.svg" alt="" loading="lazy"><span class="rt">纸杯 200 只</span><span class="rp">299 CNY</span></a></li></ul></section><div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div></div>
+</form><section class="reviews" id="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div><form id="pv-rev-form"><label for="pv-rev-r">评分</label><select id="pv-rev-r"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><label for="pv-rev-t">评价（可选）</label><textarea id="pv-rev-t" rows="2" maxlength="500"></textarea><label for="pv-rev-imgs">图片 URL（每行一个，最多 3）</label><textarea id="pv-rev-imgs" rows="2" placeholder="https://… 或 /shop-api/…"></textarea><button type="submit">提交评价</button><div id="pv-rev-msg" class="hint"></div></form></section><section class="qa" id="qa"><h2>问答</h2><div id="qa-list" class="hint">暂无提问</div><form id="qa-form"><label for="qa-q">你的问题</label><textarea id="qa-q" rows="2" maxlength="500"></textarea><button type="submit">提问</button><div id="qa-msg" class="hint"></div></form></section><section class="related"><h2>相关商品</h2><ul><li><a href="../SKU-DEMO-002/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-002.svg" alt="" loading="lazy"><span class="rt">苏打水 380ml</span><span class="rp">66 CNY</span></a></li><li><a href="../SKU-DEMO-003/"><img src="/shop-api/shop/acme/assets/SKU-DEMO-003.svg" alt="" loading="lazy"><span class="rt">纸杯 200 只</span><span class="rp">299 CNY</span></a></li></ul></section><div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div></div>
 <script>
 (function () {
   var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
@@ -430,6 +434,41 @@ body.preset-market .cat{text-transform:uppercase;}
         function () { window.prompt("复制链接", url); });
     } else { window.prompt("复制链接", url); }
   });
-  loadPromos(); loadReviews(); loadShop();
+  function loadQuestions() {
+    if (!API || !tenant) return;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
+          + encodeURIComponent(code) + "/questions", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        var box = $("qa-list"); if (!box || !b || !b.ok) return;
+        var items = b.data.questions || [];
+        box.className = ""; box.textContent = "";
+        if (!items.length) { box.className = "hint"; box.textContent = "暂无提问"; return; }
+        items.forEach(function (it) {
+          var d = document.createElement("div"); d.className = "qa-item";
+          var q = document.createElement("p"); q.className = "qa-q"; q.textContent = "问：" + it.question;
+          d.appendChild(q);
+          if (it.answer) { var a = document.createElement("p"); a.className = "qa-a"; a.textContent = "答：" + it.answer; d.appendChild(a); }
+          box.appendChild(d);
+        });
+      }).catch(function () {});
+  }
+  var qf = $("qa-form");
+  if (qf) qf.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var msg = $("qa-msg");
+    var q = (($("qa-q") || {}).value || "").trim();
+    if (!q) { if (msg) msg.textContent = "请填写问题"; return; }
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
+          + encodeURIComponent(code) + "/questions", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ question: q })
+    }).then(function (r) { return r.json(); }).then(function (b) {
+      if (!b.ok) { if (msg) msg.textContent = (b.error && b.error.message) || "提交失败"; return; }
+      if (msg) msg.textContent = "已提交，商家审核后展示。";
+      if ($("qa-q")) $("qa-q").value = "";
+    }).catch(function () { if (msg) msg.textContent = "网络错误"; });
+  });
+  loadPromos(); loadReviews(); loadShop(); loadQuestions();
 })();
 </script></body></html>
