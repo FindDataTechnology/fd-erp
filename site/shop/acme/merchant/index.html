@@ -192,6 +192,10 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       <div><label for="sc-end">结束</label><input id="sc-end" type="time"></div>
     </div>
     <label for="sc-ann">公告（可空）</label><textarea id="sc-ann" rows="2" maxlength="500"></textarea>
+    <div class="row3">
+      <div><label for="sc-fee">运费（元，0=包邮）</label><input id="sc-fee" placeholder="0"></div>
+      <div><label for="sc-free">满额包邮（元，空=不设）</label><input id="sc-free" placeholder="99"></div>
+    </div>
     <label for="sc-about">关于本店（可空）</label><textarea id="sc-about" rows="2" maxlength="2000"></textarea>
     <label for="sc-ship">配送说明（可空）</label><textarea id="sc-ship" rows="2" maxlength="2000"></textarea>
     <label for="sc-return">退换政策（可空）</label><textarea id="sc-return" rows="2" maxlength="2000"></textarea>
@@ -943,6 +947,8 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
       $("sc-open").checked = !!b.data.open;
       $("sc-ann").value = b.data.announcement || "";
       var h = b.data.hours || null;
+      $("sc-fee").value = b.data.shipping_fee || "0";
+      $("sc-free").value = b.data.free_shipping_over || "";
       $("sc-about").value = b.data.about || "";
       $("sc-ship").value = b.data.shipping_policy || "";
       $("sc-return").value = b.data.returns_policy || "";
@@ -955,7 +961,9 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
     var body = { open: $("sc-open").checked, announcement: $("sc-ann").value || "",
                  about: $("sc-about").value || "",
                  shipping_policy: $("sc-ship").value || "",
-                 returns_policy: $("sc-return").value || "" };
+                 returns_policy: $("sc-return").value || "",
+                 shipping_fee: ($("sc-fee").value || "0"),
+                 free_shipping_over: ($("sc-free").value || "") };
     var days = ($("sc-days").value || "").trim();
     if (days) {
       body.hours = { days: days.split(",").map(function (x) { return parseInt(x.trim(), 10); }),

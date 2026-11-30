@@ -400,6 +400,10 @@ body.preset-market .cat{text-transform:uppercase;}
                        + " " + d.hours.start + "-" + d.hours.end);
           }
           if (d.announcement) parts.push(d.announcement);
+          if (d.shipping_fee && parseFloat(d.shipping_fee) > 0) {
+            parts.push("运费 " + d.shipping_fee + " 元" +
+              (d.free_shipping_over ? "，满 " + d.free_shipping_over + " 包邮" : ""));
+          }
           an.textContent = parts.join(" · "); an.hidden = false;
         }
         if (d.open === false) { var f2 = $("pv-form"); if (f2) f2.innerHTML = "<strong>本店暂停接单</strong>"; }
