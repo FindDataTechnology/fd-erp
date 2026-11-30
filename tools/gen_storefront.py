@@ -275,7 +275,8 @@ def _products_section(products: list[dict], api_base: str) -> str:
         '<option value="price_asc">价格从低到高</option>'
         '<option value="price_desc">价格从高到低</option>'
         '<option value="title">按名称</option>'
-        '<option value="sales">销量优先</option></select>',
+        '<option value="sales">销量优先</option>'
+        '<option value="rating">评分优先</option></select>',
         "</div>",
         '<div class="grid" id="product-grid">',
     ]
@@ -787,6 +788,40 @@ def _page_script() -> str:
           var pend = document.createElement("p");
           pend.className = "hint"; pend.textContent = "物流：待发货";
           out.appendChild(pend);
+        }
+        if (d.return_state === "requested") {
+          var rr = document.createElement("p"); rr.className = "hint";
+          rr.textContent = "退货申请已提交" + (d.return_reason ? "：" + d.return_reason : "");
+          out.appendChild(rr);
+        } else if (d.payment_state === "received" && d.status !== "cancelled") {
+          var rb = document.createElement("button"); rb.type = "button";
+          rb.className = "ghost"; rb.textContent = "申请退货";
+          rb.addEventListener("click", function () {
+            var why = window.prompt("退货原因", "");
+            if (why === null) return;
+            fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders/"
+                  + encodeURIComponent(ref) + "/return", {
+              method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ reason: why || "买家申请" })
+            }).then(function (res) { return res.json(); }).then(function (b) {
+              if (b.ok) { queryOrder(ref); }
+              else { out.className = "err"; out.textContent = (b.error && b.error.message) || "申请失败"; }
+            }).catch(function () { out.className = "err"; out.textContent = "申请失败"; });
+          });
+          out.appendChild(rb);
+        }
+        if (d.fulfillment_state === "shipped") {
+          var rcb = document.createElement("button"); rcb.type = "button";
+          rcb.className = "ghost"; rcb.textContent = "确认收货";
+          rcb.addEventListener("click", function () {
+            fetch(API + "/shop/" + encodeURIComponent(tenant) + "/orders/"
+                  + encodeURIComponent(ref) + "/receipt", { method: "POST" })
+              .then(function (res) { return res.json(); }).then(function (b) {
+                if (b.ok) { queryOrder(ref); }
+                else { out.className = "err"; out.textContent = (b.error && b.error.message) || "确认失败"; }
+              }).catch(function () { out.className = "err"; out.textContent = "确认失败"; });
+          });
+          out.appendChild(rcb);
         }
         if (d.payment_state !== "received" && d.status !== "cancelled"
             && d.status !== "confirmed") {
