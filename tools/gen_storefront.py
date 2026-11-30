@@ -1013,7 +1013,8 @@ def _page_script() -> str:
   }
   function liveRefresh() {
     if (!API || !tenant) return;
-    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products?limit=500")
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products?limit=500",
+          { cache: "no-store" })
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (body) {
         if (!body || !body.ok) { markStale(); return; }
