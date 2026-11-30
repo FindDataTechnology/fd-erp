@@ -71,10 +71,10 @@ ERP 是**板块**，一十百千万 ladder 之外，与营销/客服台板块同
 | 仓 | 读取的 `ERP_` 变量数 |
 |---|---|
 | `fd-erp-ledger-mcp` | 5 |
-| `fd-erp-vertical-api` | 26 |
-| `fd-erp-vertical-templates` | 9 |
+| `fd-erp-vertical-api` | 28 |
+| `fd-erp-vertical-templates` | 14 |
 
-- 跨仓共享且已登记：**4** 个 —— `ERP_BASE_CURRENCY`、`ERP_CREDIT_RESERVATION_MAX_DAYS`、`ERP_LEDGER_DATABASE_URL`、`ERP_TENANT_ID`
+- 跨仓共享且已登记：**6** 个 —— `ERP_BASE_CURRENCY`、`ERP_CREDIT_RESERVATION_MAX_DAYS`、`ERP_KERNEL_TOKEN`、`ERP_KERNEL_URL`、`ERP_LEDGER_DATABASE_URL`、`ERP_TENANT_ID`
 - 共享变量默认值必须逐字一致（同名不同默认值 = 同一份部署清单在两个进程里两种行为）
 - 含凭据的 Settings 字段必须 `field(repr=False)`：日志层打码不覆盖异常栈 / pprint / REPL
 - 闸门状态：通过

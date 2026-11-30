@@ -15,22 +15,50 @@
   "ERP_TENANT_ID": {
    "role": "一进程一租户（内核与 api 同语义）；模板层由客户端绑定，不直接读环境变量",
    "default": "default",
-   "consumers": ["fd-erp-ledger-mcp", "fd-erp-vertical-api"]
+   "consumers": [
+    "fd-erp-ledger-mcp",
+    "fd-erp-vertical-api"
+   ]
   },
   "ERP_LEDGER_DATABASE_URL": {
    "role": "内核库 DSN。api 在 mcp 传输形态下不参与（api 不直连内核库）",
    "default": null,
-   "consumers": ["fd-erp-ledger-mcp", "fd-erp-vertical-api"]
+   "consumers": [
+    "fd-erp-ledger-mcp",
+    "fd-erp-vertical-api"
+   ]
   },
   "ERP_BASE_CURRENCY": {
    "role": "本位币；折算目标币种",
    "default": "CNY",
-   "consumers": ["fd-erp-ledger-mcp", "fd-erp-vertical-api"]
+   "consumers": [
+    "fd-erp-ledger-mcp",
+    "fd-erp-vertical-api"
+   ]
   },
   "ERP_CREDIT_RESERVATION_MAX_DAYS": {
    "role": "信用占用失效时点上限（天）；两侧必须同值，否则受理方按 90 天截断而查询侧按另一值判定",
    "default": "90",
-   "consumers": ["fd-erp-ledger-mcp", "fd-erp-vertical-api"]
+   "consumers": [
+    "fd-erp-ledger-mcp",
+    "fd-erp-vertical-api"
+   ]
+  },
+  "ERP_KERNEL_URL": {
+   "role": "内核 MCP 地址（生产形态 `http://fd-erp-ledger-mcp.../mcp`）。api 与模板层适配器同读，凭证由部署面注入",
+   "default": null,
+   "consumers": [
+    "fd-erp-vertical-api",
+    "fd-erp-vertical-templates"
+   ]
+  },
+  "ERP_KERNEL_TOKEN": {
+   "role": "内核 bearer 门的钥匙（MCP_BEARER_TOKEN 开启时必带）；api 与适配器同读，属凭据",
+   "default": null,
+   "consumers": [
+    "fd-erp-vertical-api",
+    "fd-erp-vertical-templates"
+   ]
   }
  },
  "credential_field_names": [

@@ -54,6 +54,11 @@ STOREFRONT_CONTRACT = (ROOT / "fd-erp-vertical-api" / "STOREFRONT-API.md",
 TRADE_CONTRACT = (ROOT / "fd-erp-vertical-api" / "TRADE-API.md",
                   "交易协商面契约")
 
+# 行业运营面（restaurant.ops / agriculture.entry）：两个独立模板包的页集面，同形但
+# 不属于 supply-chain 的四张页集契约，故单立一份。
+INDUSTRY_CONTRACT = (ROOT / "fd-erp-vertical-api" / "INDUSTRY-API.md",
+                     "行业运营面契约")
+
 INTERNAL_CONTRACT_FILES: tuple[tuple[Path, str], ...] = (
     (ROOT / "fd-erp-vertical-api" / "INTERNAL-API.md", "内部面契约"),
     # 仓管作业面（内部页集 supply-chain.wh）：单独一份文件。理由是同族但更窄——
@@ -72,7 +77,10 @@ _STOREFRONT_IDENTITIES = ("匿名", "商家", "买家凭据")
 #: 扫**整个 api 包目录**，不手抄文件名清单。手抄清单的腐化形态是静默的：新增一个
 #: `trade.py` 后，它声明的路由不被派生 ⇒ 契约里写了反而判「悬空」（2026-11-25 实测）。
 #: 仅排除兼容用的 `__init__.py`（不挂路由）。
-API_FILES_EXCLUDE = {"__init__.py"}
+#: `agui.py` 是**独立 ASGI app**（`agui_server.py` 的 `build_agui_app()`），
+#: 不挂在 ERP 主 app 上，也不属任何页面集——把它算进实现面会让 `/agui/*` 与
+#: `/health` 被判成「未声明 / 重复注册」，而那是另一个进程的面。
+API_FILES_EXCLUDE = {"__init__.py", "agui.py"}
 
 
 def _api_files(api_dir: Path) -> list[str]:
@@ -260,6 +268,10 @@ def check(api_dir: Path, pagesets_dir: Path) -> list[str]:
     for key, value in trade.items():
         declared.setdefault(key, value)
     parse_problems.extend(trade_problems)
+    industry, industry_problems = _derive_declared_from_files([INDUSTRY_CONTRACT])
+    for key, value in industry.items():
+        declared.setdefault(key, value)
+    parse_problems.extend(industry_problems)
     parse_problems.extend(check_storefront_identity(STOREFRONT_CONTRACT[0]))
     problems.extend(parse_problems)
     problems.extend(dupes)
@@ -326,12 +338,14 @@ def main(argv: list[str] | None = None) -> int:
     internal, _ = _derive_declared_from_files(list(INTERNAL_CONTRACT_FILES))
     storefront, _ = _derive_declared_from_files([STOREFRONT_CONTRACT])
     trade, _ = _derive_declared_from_files([TRADE_CONTRACT])
+    industry, _ = _derive_declared_from_files([INDUSTRY_CONTRACT])
     if problems:
         print(f"FAIL: REST 面与声明契约不一致（{len(problems)} 处）：")
         for p in problems:
             print("  " + p)
         return 1
-    n_decl = len(declared) + len(internal) + len(storefront) + len(trade)
+    n_decl = (len(declared) + len(internal) + len(storefront) + len(trade)
+              + len(industry))
     # 打「实现 = 契约 + 基础设施」的等式而不是两个近似数：此前 prints 两个都能凑成
     # 同一个数（158 vs 158），读的人以为「正好一一对应」，其实有 3 条是实现里有、
     # 契约里没有、靠白名单放行的——那个 3 恰恰是最该被看见的量。

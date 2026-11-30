@@ -316,7 +316,7 @@
     },
     {
      "kind": "endpoint",
-     "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete"
+     "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{request_id}/complete"
     },
     {
      "kind": "file",

@@ -371,15 +371,15 @@ a{border:0}
 <tr><td>人力资源</td><td><code>not_doing</code><br><span class="muted">明确不做</span></td><td class="muted">不提供人事、考勤、薪酬。与 ERP 板块「经营账 + 对账」的定位无关，且薪酬涉及个人数据与合规另一套边界。<br><span class="muted">理由：HR 是独立产品域（个人数据、考勤、薪酬合规），与经营账内核无共用原语；纳入会稀释板块边界（复核 2027-06-30）</span></td></tr>
 </tbody></table>
 <p class="muted">「全覆盖」指决策空间全覆盖：每格恰好一态、一据、一理由，对外不问「做了几个模块」，只答这四种之一。判据 tools/check_coverage_matrix.py；矩阵漂移、不做格被宣称、宣称无模块背书都判红。</p>
-<p class="muted">另有一份按客户功能清单导入的行业点矩阵（supply-chain，36 点，按实现证据分类），用于单客户范围的实施盘点，不构成本页的四态口径。</p></section>
+<p class="muted">另有一份按客户功能清单导入的行业点矩阵（supply-chain，37 点，按实现证据分类），用于单客户范围的实施盘点，不构成本页的四态口径。</p></section>
 <section id="gaps"><h2>连接器缺口（7 条，每项带机器判据）</h2>
 <table><thead><tr><th scope="col">缺口</th><th scope="col">能力</th><th scope="col">责任仓</th><th scope="col">状态</th></tr></thead><tbody>
 <tr><td><code>unionpay-no-provider</code></td><td>银联收款渠道（结算流水只读）</td><td><code>open-connector-mt</code></td><td><span class="st no">open</span></td></tr>
 <tr><td><code>wms-no-provider</code></td><td>客户 WMS（库存快照只读，角色绑定 wms）</td><td><code>open-connector-mt</code></td><td><span class="st no">open</span></td></tr>
 <tr><td><code>payments-not-wired</code></td><td>支付渠道结算读取（微信支付/支付宝，经连接器运行时）</td><td><code>fd-erp-vertical-templates</code></td><td><span class="st ok">resolved</span></td></tr>
 <tr><td><code>kingdee-no-executor-test</code></td><td>金蝶云星空（凭证/单据同步）</td><td><code>open-connector-mt</code></td><td><span class="st ok">resolved</span></td></tr>
-<tr><td><code>chatwoot-facts-not-wired</code></td><td>客服会话事实回流（Chatwoot 会话关闭 → 事件层 marketing.desk.conversation_closed）</td><td><code>paas</code></td><td><span class="st no">open</span></td></tr>
-<tr><td><code>channel-order-facts-not-wired</code></td><td>渠道订单付款事实回流（Shopify admin / 国内电商只读面 → 事件层 marketing.channel.order_paid）</td><td><code>open-connector-mt</code></td><td><span class="st no">open</span></td></tr>
+<tr><td><code>chatwoot-facts-not-wired</code></td><td>客服会话事实回流（Chatwoot 会话关闭 → 事件层 marketing.desk.conversation_closed）</td><td><code>paas</code></td><td><span class="st ok">resolved</span></td></tr>
+<tr><td><code>channel-order-facts-not-wired</code></td><td>渠道订单付款事实回流（Shopify admin / 国内电商只读面 → 事件层 marketing.channel.order_paid）</td><td><code>open-connector-mt</code></td><td><span class="st ok">resolved</span></td></tr>
 <tr><td><code>aftersale-disposition-lane-missing</code></td><td>售后处置面（运营侧：接单/审核/退货入库/换货出库，推进 accepted→processing→completed/rejected）</td><td><code>fd-erp-vertical-api</code></td><td><span class="st ok">resolved</span></td></tr>
 </tbody></table></section>
 <section id="edges"><h2>边界</h2><dl class="edges">
