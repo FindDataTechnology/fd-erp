@@ -40,6 +40,10 @@ white-space:nowrap;vertical-align:top;}
 border:1px solid var(--rule);border-radius:999px;background:none;color:var(--ink2);cursor:pointer;}
 .card .variants .vchip.is-sel{border-color:var(--accent);color:var(--accent);}
 .card .rating{display:block;font-size:12px;color:var(--accent);margin-top:2px;}
+.card .fav{margin-top:6px;width:auto;padding:4px 10px;background:none;color:var(--ink2);border:1px solid var(--rule);font-size:12px;}
+.pdetail .fav{margin:8px 0;padding:4px 10px;border:1px solid var(--rule);background:none;border-radius:2px;cursor:pointer;font-size:13px;}
+.pdetail .fav.on{color:var(--accent);border-color:var(--accent);}
+.card .fav.on{color:var(--accent);border-color:var(--accent);}
 .card .stock{display:block;font-size:12px;color:var(--ink3);margin-top:4px;}
 .gallery .main{width:100%;max-height:420px;object-fit:contain;display:block;
 background:color-mix(in srgb,var(--rule) 50%,var(--paper));}
@@ -148,7 +152,7 @@ body.preset-market .card{border-top:6px solid var(--accent);border-radius:2px;}
 body.preset-market .card h2{font-family:var(--serif);font-size:19px;}
 body.preset-market .price{font-family:var(--serif);font-size:30px;letter-spacing:-.01em;}
 body.preset-market .cat{text-transform:uppercase;}
-</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "苏打水 380ml", "image": [], "description": "", "offers": {"@type": "Offer", "price": "66", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="shop_example" data-product="SKU-SHOP-002"><div class="wrap"><header><h1><a href="/shop/shop_example/">第二家店</a></h1><div class="sub"><a href="/shop/shop_example/">← 返回店铺</a></div></header><div class="gallery"><div class="ph" aria-hidden="true"></div></div><div class="promo-hint" id="pv-promos" hidden></div><div class="announce" id="pv-announce" hidden></div><section class="pdetail"><h2>苏打水 380ml</h2><div class="price" id="pv-price">66 <small>CNY</small></div></section>
+</style><script type="application/ld+json" id="product-jsonld">{"@context": "https://schema.org", "@type": "Product", "name": "苏打水 380ml", "image": [], "description": "", "offers": {"@type": "Offer", "price": "66", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}</script></head><body class="preset-wholesale" data-api="https://erp.finddatatech.cloud/shop-api" data-tenant="shop_example" data-product="SKU-SHOP-002"><div class="wrap"><header><h1><a href="/shop/shop_example/">第二家店</a></h1><div class="sub"><a href="/shop/shop_example/">← 返回店铺</a></div></header><div class="gallery"><div class="ph" aria-hidden="true"></div></div><div class="promo-hint" id="pv-promos" hidden></div><div class="announce" id="pv-announce" hidden></div><section class="pdetail"><h2>苏打水 380ml</h2><button type="button" class="fav" id="pv-fav" data-fav="SKU-SHOP-002">收藏</button><div class="price" id="pv-price">66 <small>CNY</small></div></section>
 <form class="order" id="pv-form">
   <h2>立即下单</h2>
   <div class="hint">预付单：钱进本店自有账户，平台不经手资金；金额以服务端为准。</div>
@@ -371,6 +375,17 @@ body.preset-market .cat{text-transform:uppercase;}
         if (d.open === false) { var f2 = $("pv-form"); if (f2) f2.innerHTML = "<strong>本店暂停接单</strong>"; }
       }).catch(function () {});
   }
+  var fk = "shop:" + tenant + ":favs:v1";
+  function rf() { try { var v = JSON.parse(localStorage.getItem(fk)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function sf() { var b = $("pv-fav"); if (!b) return; var on = rf().indexOf(code) !== -1; b.classList.toggle("on", on); b.textContent = on ? "已收藏" : "收藏"; }
+  var fb = $("pv-fav");
+  if (fb) fb.addEventListener("click", function () {
+    var a = rf(); var i = a.indexOf(code);
+    if (i === -1) a.push(code); else a.splice(i, 1);
+    try { localStorage.setItem(fk, JSON.stringify(a)); } catch (e) {}
+    sf();
+  });
+  sf();
   loadPromos(); loadReviews(); loadShop();
 })();
 </script></body></html>
