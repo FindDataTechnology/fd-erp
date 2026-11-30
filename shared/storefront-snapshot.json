@@ -1,6 +1,6 @@
 {
   "schema": "erp-storefront-snapshot/v1",
-  "as_of": "2026-11-30T21:53:31+00:00",
+  "as_of": "2026-11-30T22:11:04+00:00",
   "tenant": "acme",
   "api_base": "https://erp.finddatatech.cloud/shop-api",
   "shop": {
