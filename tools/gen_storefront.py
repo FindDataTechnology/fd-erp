@@ -161,6 +161,8 @@ background:none;cursor:pointer;flex:0 0 auto;}}
 .qa-q{{margin:0 0 2px;font-weight:600;}}
 .qa-a{{margin:0;color:var(--ink2);}}
 .review .rev-img{{max-width:160px;max-height:160px;display:block;margin-top:6px;border:1px solid var(--rule);}}
+.related-grid li.soldout a{{opacity:.55;}}
+.related-grid .so{{display:inline-block;margin:0 8px 8px;font-size:12px;color:var(--accent);}}
 .catnav{{margin-top:8px;font-size:13px;color:var(--ink3);}}
 .catnav a{{margin-right:10px;color:var(--accent);}}
 .related-grid{{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;}}
@@ -1312,6 +1314,29 @@ def _page_script() -> str:
     }).catch(function () { out.className = "err"; out.textContent = "查询失败"; });
   });
 
+  // 最近浏览（本机）
+  (function () {
+    var box = $("recent-viewed"); if (!box) return;
+    var ids = readStore("recent"); if (!Array.isArray(ids)) ids = [];
+    ids = ids.filter(function (id) { return catalog[id]; }).slice(0, 8);
+    ids.forEach(function (id) {
+      var it = catalog[id];
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = "p/" + encodeURIComponent(id) + "/";
+      var t = document.createElement("span"); t.className = "rt"; t.textContent = it.name;
+      var pr = document.createElement("span"); pr.className = "rp"; pr.textContent = it.price + " " + it.currency;
+      a.appendChild(t); a.appendChild(pr); li.appendChild(a); box.appendChild(li);
+    });
+    var clr = $("rv-clear");
+    if (clr) {
+      clr.hidden = ids.length === 0;
+      clr.addEventListener("click", function () {
+        try { localStorage.removeItem(storeKey("recent")); } catch (e) {}
+        box.textContent = ""; clr.hidden = true;
+      });
+    }
+  })();
   renderCart(); renderRecent(); applyFilter(); syncFavButtons(); liveRefresh();
 })();
 </script>
@@ -1365,6 +1390,9 @@ def render(snapshot: dict) -> str:
     else:
         body.append(_products_section(products, api_base))
     if api_base:
+        body.append('<section class="order"><h2>最近浏览</h2>'
+                    '<ul class="related-grid" id="recent-viewed"></ul>'
+                    '<button type="button" id="rv-clear" class="linklike" hidden>清除最近浏览</button></section>')
         body.append(_cart_section())
         body.append(_order_form())
         body.append(_buyer_tools(snapshot.get("payment") or {}))
@@ -1490,10 +1518,16 @@ def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
         img = (p.get("images") or [None])[0]
         thumb = (f'<img src="{_esc(img)}" alt="" loading="lazy">' if img
                  else '<span class="ph"></span>')
-        cards.append(f'<li><a href="../../p/{code}/">{thumb}'
+        sold = p.get("stock") == 0
+        cards.append(f'<li data-price="{_esc(p.get("unit_price"))}" '
+                     f'data-name="{_esc(p.get("title"))}"'
+                     + (' class="soldout"' if sold else '') + '>'
+                     f'<a href="../../p/{code}/">{thumb}'
                      f'<span class="rt">{_esc(p.get("title"))}</span>'
                      f'<span class="rp">{_esc(p.get("unit_price"))} '
-                     f'{_esc(p.get("currency"))}</span></a></li>')
+                     f'{_esc(p.get("currency"))}</span>'
+                     + ('<span class="so">售罄</span>' if sold else '')
+                     + '</a></li>')
         ld_items.append({"@type": "ListItem", "position": i,
                          "item": {"@type": "Product", "name": p.get("title"),
                                   **(({"url": f"{site_base}/shop/{tenant}/p/{p.get('productId')}/"}) if site_base else {}),
@@ -1516,7 +1550,18 @@ def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
         f'<header><h1><a href="/shop/{_esc(tenant)}/">{_esc(title)}</a></h1>'
         f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
         f'<h2>{ctitle}（{len(products)} 件）</h2>',
-        f'<ul class="related-grid">{"".join(cards)}</ul>',
+        '<p><label for="cat-sort">排序</label>'
+        '<select id="cat-sort"><option value="">默认</option>'
+        '<option value="price_asc">价格从低到高</option>'
+        '<option value="price_desc">价格从高到低</option>'
+        '<option value="name">按名称</option></select></p>',
+        f'<ul class="related-grid" id="cat-list">{"".join(cards)}</ul>',
+        '<script>(function(){var s=document.getElementById("cat-sort"),u=document.getElementById("cat-list");'
+        'if(!s||!u)return;s.addEventListener("change",function(){var a=[].slice.call(u.children),m=s.value;'
+        'if(m==="price_asc")a.sort(function(x,y){return parseFloat(x.dataset.price)-parseFloat(y.dataset.price)});'
+        'else if(m==="price_desc")a.sort(function(x,y){return parseFloat(y.dataset.price)-parseFloat(x.dataset.price)});'
+        'else if(m==="name")a.sort(function(x,y){return String(x.dataset.name).localeCompare(String(y.dataset.name),"zh")});'
+        'a.forEach(function(e){u.appendChild(e)});});})();</script>',
         '<div class="note">类目页为静态快照；价格与库存在单品页/店铺页加载时自更新。</div>',
         '</div></body></html>',
     ]) + "\n"
@@ -1850,6 +1895,13 @@ def render_product(snapshot: dict, p: dict) -> str:
         if (d.open === false) { var f2 = $("pv-form"); if (f2) f2.innerHTML = "<strong>本店暂停接单</strong>"; }
       }).catch(function () {});
   }
+  try {
+    var rk = "shop:" + tenant + ":recent:v1";
+    var rl = []; try { rl = JSON.parse(localStorage.getItem(rk)) || []; } catch (e) {}
+    if (!Array.isArray(rl)) rl = [];
+    rl = [code].concat(rl.filter(function (x) { return x !== code; })).slice(0, 8);
+    localStorage.setItem(rk, JSON.stringify(rl));
+  } catch (e) {}
   var fk = "shop:" + tenant + ":favs:v1";
   function rf() { try { var v = JSON.parse(localStorage.getItem(fk)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   function sf() { var b = $("pv-fav"); if (!b) return; var on = rf().indexOf(code) !== -1; b.classList.toggle("on", on); b.textContent = on ? "已收藏" : "收藏"; }
@@ -1911,8 +1963,9 @@ def render_product(snapshot: dict, p: dict) -> str:
 </script>"""
     ld = _product_ld(p, site_base)
     # 相关推荐：同店其他在售商品（最多 6），链到各自单品页
-    others = [x for x in (snapshot.get("products") or [])
-              if isinstance(x, dict) and str(x.get("productId")) != str(p.get("productId"))][:6]
+    others = sorted([x for x in (snapshot.get("products") or [])
+              if isinstance(x, dict) and str(x.get("productId")) != str(p.get("productId"))],
+                     key=lambda x: 0 if x.get("category") == p.get("category") else 1)[:6]
     rel_html = ""
     if others:
         lis = ""
