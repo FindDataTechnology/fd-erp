@@ -53,7 +53,7 @@ def test_order_form_only_when_api_base_present():
 
     without = gs.render(_snap([_p()]))       # api_base 缺省为空
     assert 'id="order-form"' not in without
-    assert "加入订单" not in without
+    assert 'data-add=' not in without        # 没有写入口就不出可点按钮
 
 
 def test_order_form_never_embeds_order_or_buyer_data():
@@ -117,10 +117,12 @@ def test_missing_snapshot_is_undetermined_not_pass(tmp_path):
 def test_no_orders_or_buyer_data_in_snapshot(tmp_path):
     """快照只含公开读面字段：不含订单、买家、到账（页面只带查单动作，不内联订单）。"""
     snap = tmp_path / "s.json"
-    snap.write_text(json.dumps(_snap([_p()]), ensure_ascii=False), encoding="utf-8")
+    snap.write_text(json.dumps(_snap([_p()], api_base="https://api.example.com"),
+                               ensure_ascii=False), encoding="utf-8")
     gs.main(["--snapshot", str(snap), "--out", str(tmp_path / "o")])
     blob = (tmp_path / "o" / "index.html").read_text(encoding="utf-8")
-    for forbidden in ("ship_to", "phone", "proof_ref", "收货人"):
+    # 表单字段名（shipTo/phone）可出现；不得内联任何具体买家数据/订单号
+    for forbidden in ("13800000000", "bank-ref", "PMT-"):
         assert forbidden not in blob, forbidden
 
 
@@ -256,3 +258,61 @@ def test_collector_note_never_reaches_the_page():
                        "products": [], "available": True})
     assert "内部采集口径" not in page
     assert '<div class="sub"></div>' in page
+
+
+# ---- storefront-static-hardening ----
+
+def test_product_jsonld_availability_reflects_stock():
+    snap = _snap([{**_p(), "stock": 0}])
+    page = gs.render_product(snap, snap["products"][0])
+    assert "https://schema.org/OutOfStock" in page
+    snap2 = _snap([{**_p(), "stock": 5}])
+    page2 = gs.render_product(snap2, snap2["products"][0])
+    assert "https://schema.org/InStock" in page2
+
+
+def test_variant_sold_out_disabled_in_product_select():
+    p = {**_p(), "stock": 5, "variants": [
+        {"id": "v1", "label": "大杯", "price": "10", "sellable": True, "stock": 0},
+        {"id": "v2", "label": "小杯", "price": "8", "sellable": True, "stock": 3}]}
+    page = gs.render_product(_snap([p]), p)
+    assert 'value="v1" data-price="10" disabled' in page
+
+
+def test_category_page_itemlist_marks_sold_out_and_has_sort_data():
+    items = [{**_p("SKU-1"), "stock": 0}, {**_p("SKU-2", "乙"), "stock": 3}]
+    page = gs.render_category(_snap(items), "饮料", items)
+    assert "https://schema.org/OutOfStock" in page and "https://schema.org/InStock" in page
+    assert "data-sales=" in page and "data-rating=" in page
+    assert 'value="sales"' in page and 'value="rating"' in page
+
+
+def test_rating_missing_avg_does_not_crash():
+    p = {**_p(), "rating": {"count": 2}}  # 缺 avg
+    page = gs.render_product(_snap([p]), p)   # 不抛 KeyError
+    assert 'id="pv-rating"' not in page       # 缺 avg 不渲染评分
+
+
+def test_invalid_product_id_skipped(tmp_path, capsys):
+    snap = tmp_path / "s.json"
+    bad = _p("../evil")
+    snap.write_text(json.dumps(_snap([bad, _p("OK-1")]), ensure_ascii=False),
+                    encoding="utf-8")
+    out = tmp_path / "o"
+    assert gs.main(["--snapshot", str(snap), "--out", str(out)]) == 0
+    assert (out / "p" / "OK-1" / "index.html").is_file()
+    assert "跳过非法 productId" in capsys.readouterr().out
+    assert not (tmp_path / "evil").exists()
+
+
+def test_cart_total_groups_by_currency():
+    page = gs.render(_snap([_p()], api_base="https://api.example.com"))
+    assert "sums[cur]" in page          # 按币种累加，不跨币种
+    assert '.join(" + ")' in page
+
+
+def test_shop_policy_page_renders_with_theme_follow():
+    snap = _snap([_p()], api_base="https://api.example.com")
+    page = gs.render_shop_page(snap, "shipping", "配送说明", "三天送达")
+    assert "配送说明" in page and "三天送达" in page
+    assert "PRESETS" in page and "storefront-profile" in page

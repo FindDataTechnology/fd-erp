@@ -94,11 +94,12 @@ def main(argv=None):
                  {"amount": d.get("amount_total"), "proofRef": "x"}, {})
     step("3-buyer-cannot-pay", st == 401, status=st)
 
-    # 4 未到账不可确认（服务端事实：payment_state 仍 awaiting）
-    st, body = call("GET", f"{base}/shop/{tenant}/orders/{ref}")
-    step("4-unpaid-blocks-fulfillment",
-         st == 200 and (body.get("data") or {}).get("payment_state") == "awaiting_payment",
-         status=st, payment_state=(body.get("data") or {}).get("payment_state"))
+    # 4 未到账不可确认（真发确认请求，期望被拒，而不是只读状态）
+    unpaid_h = {"X-ERP-Tenant": tenant, "X-ERP-Merchant-Token": a.merchant_token}
+    st, body = call("POST", f"{base}/shop/{tenant}/merchant/orders/{ref}/confirm",
+                    {}, unpaid_h)
+    step("4-unpaid-blocks-fulfillment", st in (400, 409),
+         status=st, error=(body.get("error") or {}).get("code"))
 
     # 5 商家登记到账
     merchant_h = {"X-ERP-Tenant": tenant, "X-ERP-Merchant-Token": a.merchant_token}

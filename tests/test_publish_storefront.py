@@ -111,3 +111,20 @@ def test_stores_page_lists_available_and_empty():
     assert "&lt;b&gt;" in page and "b&lt;script&gt;" in page    # 值被转义（script 标签本身合法）
     empty = ps.render_stores_page([], "t")
     assert "当前没有可用的店" in empty
+
+
+# ---- storefront-static-hardening ----
+
+def test_load_rejects_illegal_tenant(tmp_path):
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps({"tenants": [
+        {"tenant": "../evil", "api_base": "https://x"}]}), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        ps._load(p)
+
+
+def test_redirect_html_points_to_default_shop():
+    h = ps._redirect_html("/shop/acme/")
+    assert "url=/shop/acme/" in h
+    assert 'location.replace("/shop/acme/")' in h
+    assert 'rel="canonical" href="/shop/acme/"' in h

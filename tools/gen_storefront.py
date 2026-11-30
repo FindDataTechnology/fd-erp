@@ -19,6 +19,8 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
+import shutil
 import sys
 from datetime import date
 from pathlib import Path
@@ -45,6 +47,9 @@ FALLBACK_THEME = {"preset": "wholesale",
                              "density": "comfortable"}}
 
 _HEX_RE = __import__("re").compile(r"^#[0-9a-fA-F]{6}$")
+#: 商家可控标识符（租户名/productId）拼进文件路径前的白名单；见 change
+#: storefront-static-hardening。不含分隔符与 `..`，故不可能跳出站点目录。
+_IDENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 PRESET_IDS = ("wholesale", "corner-shop", "market")
 _FONT_STACKS = {
     "serif": ('"Source Han Serif SC","Noto Serif SC","Songti SC","STSong",'
@@ -304,12 +309,18 @@ def _products_section(products: list[dict], api_base: str) -> str:
     for p in products:
         images = [str(u) for u in (p.get("images") or []) if u]
         code = _esc(p.get("productId"))
+        rating_attr = (p.get("rating") or {}).get("avg")
+        sales_attr = p.get("sales")
         out.append(
             f'<article class="card" data-product="{code}" '
             f'data-sellable="1" '
             f'data-name="{_esc(p.get("title"))}" data-category="{_esc(p.get("category"))}" '
             f'data-price="{_esc(p.get("unit_price"))}" '
-            f'data-currency="{_esc(p.get("currency"))}">')
+            f'data-currency="{_esc(p.get("currency"))}"'
+            + (f' data-stock="{_esc(p.get("stock"))}"' if p.get("stock") is not None else "")
+            + (f' data-rating="{_esc(rating_attr)}"' if rating_attr is not None else "")
+            + (f' data-sales="{_esc(sales_attr)}"' if sales_attr is not None else "")
+            + '>')
         # 相册：主图 + 缩略图；无图用占位块（不破图、不破版）
         if images:
             thumbs = "".join(
@@ -331,7 +342,7 @@ def _products_section(products: list[dict], api_base: str) -> str:
         out.append(f'<div class="body"><h2><a href="p/{code}/">'
                    f'{_esc(p.get("title"))}</a></h2>'
                    f'<span class="cat">{_esc(p.get("category"))}</span>'
-                   + (f'<span class="rating">★ {p["rating"]["avg"]}（{p["rating"]["count"]}）</span>' if (p.get("rating") or {}).get("count") else ""))
+                   + _rating_text(p.get("rating")))
         if desc_html:
             out.append(f'<div class="desc">{desc_html}</div>')
         if isinstance(specs, dict) and specs:
@@ -344,10 +355,10 @@ def _products_section(products: list[dict], api_base: str) -> str:
                 f'data-product="{code}" data-variant="{_esc(v.get("id"))}" '
                 f'data-vprice="{_esc(v.get("price"))}" '
                 f'data-vlabel="{_esc(v.get("label"))}"'
-                + (' disabled' if (v.get("sellable") is False or v.get("stock") == 0) else '')
+                + (' disabled' if _sold_out(stock=v.get("stock"), sellable=v.get("sellable")) else '')
                 + f'>{_esc(v.get("label"))}'
                 + (f' · {_esc(v.get("price"))}' if v.get("price") else "")
-                + (' · 售罄' if v.get("stock") == 0 else "")
+                + (' · 售罄' if _sold_out(stock=v.get("stock"), sellable=v.get("sellable")) else '')
                 + '</button>' for v in variants if isinstance(v, dict))
             out.append(f'<div class="variants" aria-label="可选规格">{chips}</div>')
         pstock = p.get("stock")
@@ -356,7 +367,8 @@ def _products_section(products: list[dict], api_base: str) -> str:
                    + (f'<span class="stock" data-stock>库存 {pstock}</span>'
                       if pstock is not None else '')
                    + (f'<button type="button" data-add="{code}"'
-                      + (' disabled>售罄</button>' if pstock == 0 else '>加入</button>')
+                      + (' disabled>售罄</button>' if _sold_out(stock=pstock)
+                         else '>加入</button>')
                       if api_base else '')
                    + f'<button type="button" class="fav" data-fav="{code}">收藏</button>'
                    + '</div>')
@@ -522,6 +534,7 @@ def _page_script() -> str:
       category: c.dataset.category || "",
       price: c.dataset.price || "",
       currency: c.dataset.currency || "",
+      soldOut: c.dataset.stock === "0",
       variants: {}
     };
     [].slice.call(c.querySelectorAll(".vchip")).forEach(function (v) {
@@ -614,6 +627,13 @@ def _page_script() -> str:
     if (mode === "price_asc") list.sort(function (a, b) { return parseFloat(a.dataset.price) - parseFloat(b.dataset.price); });
     else if (mode === "price_desc") list.sort(function (a, b) { return parseFloat(b.dataset.price) - parseFloat(a.dataset.price); });
     else if (mode === "title") list.sort(function (a, b) { return String(a.dataset.name).localeCompare(String(b.dataset.name), "zh"); });
+    else if (mode === "sales") list.sort(function (a, b) { return (parseFloat(b.dataset.sales) || 0) - (parseFloat(a.dataset.sales) || 0); });
+    else if (mode === "rating") list.sort(function (a, b) {
+      var ra = a.dataset.rating, rb = b.dataset.rating;   // 无评价在后
+      if (ra == null) return rb == null ? 0 : 1;
+      if (rb == null) return -1;
+      return parseFloat(rb) - parseFloat(ra);
+    });
     list.forEach(function (c) { grid.appendChild(c); });
     applyFilter();
   });
@@ -681,15 +701,18 @@ def _page_script() -> str:
     if (cartTotal) {
       if (!cart.length) { cartTotal.hidden = true; cartTotal.textContent = ""; }
       else {
-        var sum = 0, cur = "";
+        // 按币种分列：不同币种不可相加，也绝不拿最后一行的币种标注混合合计。
+        var sums = {}, order = [];
         cart.forEach(function (l) {
           var it = catalog[l.id];
-          sum += (parseFloat(linePrice(l.id, l.vid)) || 0) * l.qty;
-          cur = (it && it.currency) || cur;
+          var cur = (it && it.currency) || "";
+          if (!(cur in sums)) { sums[cur] = 0; order.push(cur); }
+          sums[cur] += (parseFloat(linePrice(l.id, l.vid)) || 0) * l.qty;
         });
         cartTotal.hidden = false;
-        cartTotal.textContent = "合计约 " + (Math.round(sum * 100) / 100) + " " + cur +
-          "（金额以下单结果为准）";
+        cartTotal.textContent = "合计约 " + order.map(function (cur) {
+          return (Math.round(sums[cur] * 100) / 100) + " " + cur;
+        }).join(" + ") + "（金额以下单结果为准）";
       }
     }
   }
@@ -1116,7 +1139,8 @@ def _page_script() -> str:
         }
         if (d.theme) applyTheme(d.theme);
         var an = document.getElementById("shop-announce");
-        if (an && (d.announcement || d.hours)) {
+        // 运费说明独立：只要设了运费/包邮门槛就展示，不依赖公告或营业时间。
+        if (an) {
           var parts = [];
           if (d.hours) {
             var wd = ["日","一","二","三","四","五","六"];
@@ -1128,7 +1152,7 @@ def _page_script() -> str:
             parts.push("运费 " + d.shipping_fee + " 元" +
               (d.free_shipping_over ? "，满 " + d.free_shipping_over + " 包邮" : ""));
           }
-          an.textContent = parts.join(" · "); an.hidden = false;
+          if (parts.length) { an.textContent = parts.join(" · "); an.hidden = false; }
         }
         if (d.open === false) {
           var f = document.getElementById("order-form"); if (f) f.innerHTML = "<strong>本店暂停接单</strong>";
@@ -1166,6 +1190,8 @@ def _page_script() -> str:
 
   // ---- 加载时以 live 读面自更新（价格/变体/可售/下架）----
   // 静态产物只是外壳：价格准确性不依赖发布。失败保留快照并标注，不清页。
+  // 售罄谓词与首屏/下拉/整页同一口径：sellable===false || stock===0。
+  function soldOut(stock, sellable) { return sellable === false || stock === 0; }
   function markStale() {
     var n = document.getElementById("stale-note");
     if (n) n.hidden = false;
@@ -1177,11 +1203,13 @@ def _page_script() -> str:
     [].slice.call(document.querySelectorAll("#product-grid .card")).forEach(function (c, i) {
       var pid = c.dataset.product, it = catalog[pid];
       if (!it) return;
+      var sold = it.soldOut === true;
       items.push({ "@type": "ListItem", "position": i + 1,
         "item": { "@type": "Product", "name": it.name,
           "offers": { "@type": "Offer", "price": linePrice(pid, ""),
             "priceCurrency": it.currency || "CNY",
-            "availability": "https://schema.org/InStock" } } });
+            "availability": sold ? "https://schema.org/OutOfStock"
+                                 : "https://schema.org/InStock" } } });
     });
     el.textContent = JSON.stringify({ "@context": "https://schema.org",
       "@type": "ItemList", "itemListElement": items });
@@ -1251,8 +1279,8 @@ def _page_script() -> str:
         b.dataset.product = card.dataset.product; b.dataset.variant = v.id || "";
         b.dataset.vprice = (v.price != null ? String(v.price) : "");
         b.dataset.vlabel = v.label || v.id || "";
-        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "") + (v.stock === 0 ? " · 售罄" : "");
-        if (v.sellable === false || v.stock === 0) { b.disabled = true; b.style.opacity = ".45"; }
+        b.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "") + (soldOut(v.stock, v.sellable) ? " · 售罄" : "");
+        if (soldOut(v.stock, v.sellable)) { b.disabled = true; b.style.opacity = ".45"; }
         vbox.appendChild(b);
       });
       bindVariantChips(card);
@@ -1280,9 +1308,10 @@ def _page_script() -> str:
           renderContent(c, p);
           var addBtn = c.querySelector("[data-add]");
           if (addBtn) {
-            if (p.stock === 0) { addBtn.disabled = true; addBtn.textContent = "售罄"; }
+            if (soldOut(p.stock, p.sellable)) { addBtn.disabled = true; addBtn.textContent = "售罄"; }
             else { addBtn.disabled = false; addBtn.textContent = "加入"; }
           }
+          c.dataset.stock = (p.stock == null ? "" : String(p.stock));
           var stockEl = c.querySelector("[data-stock]");
           if (p.stock == null) { if (stockEl) stockEl.remove(); }
           else {
@@ -1300,17 +1329,21 @@ def _page_script() -> str:
             var v = byId[chip.dataset.variant];
             if (!v) { chip.remove(); return; }
             if (v.price != null) chip.dataset.vprice = String(v.price);
-            chip.disabled = v.sellable === false;
-            chip.style.opacity = v.sellable === false ? ".45" : "";
+            var gone = soldOut(v.stock, v.sellable);
+            chip.disabled = gone;
+            chip.style.opacity = gone ? ".45" : "";
           });
           if (catalog[pid]) {
             catalog[pid].name = p.title || catalog[pid].name;
             catalog[pid].price = p.unit_price;
             catalog[pid].currency = p.currency || catalog[pid].currency;
+            catalog[pid].soldOut = soldOut(p.stock, p.sellable);
             (p.variants || []).forEach(function (v) {
               catalog[pid].variants[v.id] = { label: v.label, price: v.price || "" };
             });
           }
+          if (p.rating && p.rating.avg != null) c.dataset.rating = String(p.rating.avg);
+          if (p.sales != null) c.dataset.sales = String(p.sales);
         });
         cards = cards.filter(function (c) { return !!c.parentNode; });
         persistCart(); renderCart(); applyFilter(); rebuildJsonLd();
@@ -1393,6 +1426,34 @@ def _esc(v) -> str:
     return html.escape(str(v if v is not None else ""))
 
 
+def _valid_ident(v) -> bool:
+    return bool(_IDENT_RE.match(str(v if v is not None else "")))
+
+
+def _safe_ids(products: list[dict], kinds: tuple[str, ...]) -> set:
+    """快照里可安全落盘的 productId / productCode 集合（非法值只跳过不写路径）。"""
+    return {str(p.get(k)) for p in products if isinstance(p, dict) and _valid_ident(p.get(k))
+            for k in kinds}
+
+
+def _sold_out(*, stock=None, sellable=None) -> bool:
+    """统一售罄谓词：无库存或显式不可售。首屏/自刷新/下拉/整页同一判据。"""
+    return sellable is False or stock == 0
+
+
+def _rating_text(rating) -> str:
+    """评分显示：缺 avg 就当无评分（MUST NOT 因缺值中止整站生成）。"""
+    r = rating if isinstance(rating, dict) else {}
+    if not r.get("count") or r.get("avg") is None:
+        return ""
+    return f'<span class="rating">★ {_esc(r["avg"])}（{_esc(r["count"])}）</span>'
+
+
+def _availability(stock, sellable=None) -> str:
+    return ("https://schema.org/OutOfStock" if _sold_out(stock=stock, sellable=sellable)
+            else "https://schema.org/InStock")
+
+
 def render(snapshot: dict) -> str:
     products = snapshot.get("products") or []
     reason = snapshot.get("reason") or ""
@@ -1421,7 +1482,8 @@ def render(snapshot: dict) -> str:
                                    "offers": {"@type": "Offer",
                                               "price": str(p.get("unit_price")),
                                               "priceCurrency": p.get("currency") or "CNY",
-                                              "availability": "https://schema.org/InStock"}}})
+                                              "availability": _availability(
+                                                  p.get("stock"), p.get("sellable"))}}})
     jsonld = _json.dumps({"@context": "https://schema.org",
                           "@type": "ItemList", "itemListElement": item_list},
                          ensure_ascii=False).replace("</", "<\\/")
@@ -1525,6 +1587,53 @@ POLICY_KEYS = (("about", "关于本店"), ("shipping", "配送说明"), ("return
 _POLICY_FIELD = {"about": "about", "shipping": "shipping_policy", "returns": "returns_policy"}
 
 
+def _follow_profile_script() -> str:
+    """类目/政策页的装修跟随（主题 + 店名）：与首页同口径校验后应用，不新建主题来源。"""
+    return r"""
+<script>
+(function () {
+  var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
+  var PRESETS = { "wholesale": 1, "corner-shop": 1, "market": 1 };
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  var FONTS = {
+    serif: '"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif',
+    sans: 'system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
+  };
+  var DENS = { comfortable: { gap: "22px", pad: "16px 18px 20px" },
+               compact: { gap: "14px", pad: "14px 14px 16px" } };
+  function applyTheme(t) {
+    if (!t || !PRESETS[t.preset] || !t.tokens || !HEX.test(t.tokens.paper || "") ||
+        !HEX.test(t.tokens.ink || "") || !HEX.test(t.tokens.accent || "") ||
+        !FONTS[t.tokens.font] || !DENS[t.tokens.density]) return;
+    var root = document.documentElement.style;
+    root.setProperty("--paper", t.tokens.paper);
+    root.setProperty("--ink", t.tokens.ink);
+    root.setProperty("--accent", t.tokens.accent);
+    root.setProperty("--font-body", FONTS[t.tokens.font]);
+    root.setProperty("--gap", DENS[t.tokens.density].gap);
+    root.setProperty("--pad", DENS[t.tokens.density].pad);
+    document.body.className = "preset-" + t.preset;
+  }
+  if (!API || !tenant) return;
+  fetch(API + "/shop/" + encodeURIComponent(tenant) + "/storefront-profile", { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (b) {
+      var d = (b && b.data) || {};
+      var h1 = document.querySelector("header h1 a") || document.querySelector("header h1");
+      var old = h1 ? h1.textContent : "";
+      if (h1 && d.shop_title) {
+        h1.textContent = d.shop_title;
+        if (old && document.title.indexOf(old) !== -1) {
+          document.title = document.title.split(old).join(d.shop_title);
+        }
+      }
+      if (d.theme) applyTheme(d.theme);
+    }).catch(function () {});
+})();
+</script>"""
+
+
 def render_shop_page(snapshot: dict, slug: str, heading: str, body_md: str) -> str:
     theme, _ = _theme_of(snapshot)
     shop = snapshot.get("shop") or {}
@@ -1541,11 +1650,13 @@ def render_shop_page(snapshot: dict, slug: str, heading: str, body_md: str) -> s
         *([f'<link rel="canonical" href="{_site_base(api_base)}/shop/{_esc(tenant)}/pages/{slug}/">'] if _site_base(api_base) else []),
         f'<title>{_esc(heading)} · {_esc(title)}</title><style>{_css(theme)}</style>',
         '</head>',
-        f'<body class="preset-{_esc(theme["preset"])}"><div class="wrap">',
+        f'<body class="preset-{_esc(theme["preset"])}" data-api="{_esc(api_base)}"'
+        f' data-tenant="{_esc(tenant)}"><div class="wrap">',
         f'<header><h1><a href="/shop/{_esc(tenant)}/">{_esc(title)}</a></h1>'
         f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
         f'<h2>{_esc(heading)}</h2>',
         f'<div class="pdetail"><div class="desc">{body_html}</div></div>',
+        _follow_profile_script(),
         '</div></body></html>',
     ]) + "\n"
 
@@ -1573,9 +1684,11 @@ def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
         img = (p.get("images") or [None])[0]
         thumb = (f'<img src="{_esc(img)}" alt="" loading="lazy">' if img
                  else '<span class="ph"></span>')
-        sold = p.get("stock") == 0
+        sold = _sold_out(stock=p.get("stock"), sellable=p.get("sellable"))
         cards.append(f'<li data-price="{_esc(p.get("unit_price"))}" '
                      f'data-name="{_esc(p.get("title"))}"'
+                     f' data-sales="{_esc(p.get("sales") or 0)}"'
+                     f' data-rating="{_esc((p.get("rating") or {}).get("avg") or "")}"'
                      + (' class="soldout"' if sold else '') + '>'
                      f'<a href="../../p/{code}/">{thumb}'
                      f'<span class="rt">{_esc(p.get("title"))}</span>'
@@ -1589,7 +1702,8 @@ def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
                                   "offers": {"@type": "Offer",
                                              "price": str(p.get("unit_price")),
                                              "priceCurrency": p.get("currency") or "CNY",
-                                             "availability": "https://schema.org/InStock"}}})
+                                             "availability": _availability(
+                                                 p.get("stock"), p.get("sellable"))}}})
     ld = _json.dumps({"@context": "https://schema.org", "@type": "ItemList",
                       "itemListElement": ld_items}, ensure_ascii=False).replace("</", "<\\/")
     ctitle = _esc(category) or "全部商品"
@@ -1610,15 +1724,21 @@ def render_category(snapshot: dict, category: str, products: list[dict]) -> str:
         '<select id="cat-sort"><option value="">默认</option>'
         '<option value="price_asc">价格从低到高</option>'
         '<option value="price_desc">价格从高到低</option>'
-        '<option value="name">按名称</option></select></p>',
+        '<option value="name">按名称</option>'
+        '<option value="sales">销量优先</option>'
+        '<option value="rating">评分优先</option></select></p>',
         f'<ul class="related-grid" id="cat-list">{"".join(cards)}</ul>',
         '<script>(function(){var s=document.getElementById("cat-sort"),u=document.getElementById("cat-list");'
         'if(!s||!u)return;s.addEventListener("change",function(){var a=[].slice.call(u.children),m=s.value;'
         'if(m==="price_asc")a.sort(function(x,y){return parseFloat(x.dataset.price)-parseFloat(y.dataset.price)});'
         'else if(m==="price_desc")a.sort(function(x,y){return parseFloat(y.dataset.price)-parseFloat(x.dataset.price)});'
         'else if(m==="name")a.sort(function(x,y){return String(x.dataset.name).localeCompare(String(y.dataset.name),"zh")});'
+        'else if(m==="sales")a.sort(function(x,y){return (parseFloat(y.dataset.sales)||0)-(parseFloat(x.dataset.sales)||0)});'
+        'else if(m==="rating")a.sort(function(x,y){var p=x.dataset.rating,q=y.dataset.rating;'
+        'if(!p)return q?1:0;if(!q)return -1;return parseFloat(q)-parseFloat(p)});'
         'a.forEach(function(e){u.appendChild(e)});});})();</script>',
         '<div class="note">类目页为静态快照；价格与库存在单品页/店铺页加载时自更新。</div>',
+        _follow_profile_script(),
         '</div></body></html>',
     ]) + "\n"
 
@@ -1688,7 +1808,7 @@ def render_product(snapshot: dict, p: dict) -> str:
     if variants:
         opts = "".join(
             f'<option value="{_esc(v.get("id"))}" data-price="{_esc(v.get("price"))}"'
-            + (' disabled' if v.get("sellable") is False else '')
+            + (' disabled' if _sold_out(stock=v.get("stock"), sellable=v.get("sellable")) else '')
             + f'>{_esc(v.get("label") or v.get("id"))}'
             + (f' · {_esc(v.get("price"))}' if v.get("price") else "") + '</option>'
             for v in variants)
@@ -1704,7 +1824,7 @@ def render_product(snapshot: dict, p: dict) -> str:
                          for c in comps)
         comps_html = f'<p class="bundle">套餐包含：{parts}</p>'
     stock_line = f'<p class="stock" id="pv-stock">库存 {stock}</p>' if stock is not None else ""
-    sold_out = (stock == 0)
+    sold_out = _sold_out(stock=stock, sellable=p.get("sellable"))
     form = ("" if sold_out else f"""
 <form class="order" id="pv-form">
   <h2>立即下单</h2>
@@ -1745,13 +1865,30 @@ def render_product(snapshot: dict, p: dict) -> str:
         headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).catch(function(){}); } catch (e) {}
   }
   track("product_view", { productId: code });
+  // 售罄判定与首屏同一口径。
+  function pSold(stock, sellable) { return sellable === false || stock === 0; }
+  // 读面失败：保留快照购买区并标注「缓存快照」，不清空（storefront-live-refresh）。
+  function markProductStale() {
+    var n = document.getElementById("pv-stale");
+    if (n) { n.hidden = false; return; }
+    n = document.createElement("p"); n.id = "pv-stale"; n.className = "hint";
+    n.textContent = "当前显示的是缓存快照，可能不是最新价格；以下单结果为准。";
+    var form = document.getElementById("pv-form");
+    if (form && form.parentNode) { form.parentNode.insertBefore(n, form); }
+    else { var pd = document.querySelector(".pdetail"); if (pd) pd.appendChild(n); }
+  }
   // 自更新：价格/库存/售罄/下架
   if (API && tenant && code) {
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/" + encodeURIComponent(code),
           { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (r.status === 404) { var pe = $("pv-form"); if (pe) pe.innerHTML = "<strong>已下架或不可售</strong>"; return null; }
+        if (!r.ok) { markProductStale(); return null; }
+        return r.json();
+      })
       .then(function (body) {
-        if (!body || !body.ok) { var pe = $("pv-form"); if (pe) pe.innerHTML = "<strong>已下架或不可售</strong>"; return; }
+        if (!body) return;
+        if (!body.ok) { markProductStale(); return; }
         var d = body.data, st = $("pv-stock");
         var priceEl = $("pv-price"); if (priceEl) priceEl.textContent = d.unit_price + " " + d.currency;
         var dent = document.querySelector(".pdetail");
@@ -1811,14 +1948,14 @@ def render_product(snapshot: dict, p: dict) -> str:
           (d.variants || []).forEach(function (v) {
             var o = document.createElement("option"); o.value = v.id || "";
             if (v.price != null) o.setAttribute("data-price", v.price);
-            if (v.sellable === false) o.disabled = true;
+            if (pSold(v.stock, v.sellable)) o.disabled = true;
             o.textContent = (v.label || v.id || "") + (v.price != null ? (" · " + v.price) : "");
             sel2.appendChild(o);
           });
         }
         if (st) { if (d.stock == null) { st.hidden = true; } else { st.hidden = false; st.textContent = "库存 " + d.stock; } }
         if (d.stock === 0 && form) { form.innerHTML = "<strong>已售罄</strong>"; }
-      }).catch(function () {});
+      }).catch(function () { markProductStale(); });
   }
   if (form) form.addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -2074,8 +2211,8 @@ def render_product(snapshot: dict, p: dict) -> str:
         f'<section class="pdetail"><h2>{ptitle}</h2>',
         f'<button type="button" class="fav" id="pv-fav" data-fav="{code}">收藏</button>',
         '<button type="button" class="fav" id="pv-share">分享</button>',
-        (f'<span class="rating" id="pv-rating">{p["rating"]["avg"]}' 
-         f'（{p["rating"]["count"]} 条评价）</span>' if (p.get('rating') or {}).get('count') else ''),
+                _rating_text(p.get("rating")).replace(
+            '<span class="rating">', '<span class="rating" id="pv-rating">'),
         (f'<div class="desc">{desc_html}</div>' if desc_html else ""),
         specs_html,
         comps_html,
@@ -2102,7 +2239,7 @@ def render_product(snapshot: dict, p: dict) -> str:
         '<div id="qa-msg" class="hint"></div></form></section>',
         rel_html,
         '<div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div>',
-        '</div>', script, script2,
+        '</div>', script, script2, _follow_profile_script(),
         '</body></html>',
     ])
     return nl + "\n"
@@ -2125,8 +2262,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"判不出：快照不是合法 JSON（{exc}）")
         return 2
 
+    out = Path(args.out)
+    if not _valid_ident(out.name):
+        print(f"判不出：输出目录名不是合法租户标识（{out.name!r}）")
+        return 2
+
+    products = [p for p in (snapshot.get("products") or []) if isinstance(p, dict)]
+    cats: dict[str, list[dict]] = {}
+    for p in products:
+        cat = str(p.get("category") or "").strip()
+        if cat:
+            cats.setdefault(cat, []).append(p)
+
     page = render(snapshot)
-    target = Path(args.out) / "index.html"
+    target = out / "index.html"
     if args.check:
         if not target.is_file():
             print(f"产物不存在：{target}——先跑一次生成")
@@ -2134,29 +2283,43 @@ def main(argv: list[str] | None = None) -> int:
         if target.read_text(encoding="utf-8") != page:
             print(f"产物与快照不一致：{target}（快照变过但没重新生成）")
             return 1
-        print(f"一致：{target}")
+        for p in products:
+            code = str(p.get("productId") or "").strip()
+            if not code or not _valid_ident(code):
+                continue
+            pf = out / "p" / code / "index.html"
+            if not pf.is_file() or pf.read_text(encoding="utf-8") != render_product(snapshot, p):
+                print(f"产物与快照不一致：{pf}（单品页缺失或过期）")
+                return 1
+        for cat, items in cats.items():
+            cf = out / "c" / _cat_slug(cat) / "index.html"
+            if not cf.is_file() or cf.read_text(encoding="utf-8") != render_category(snapshot, cat, items):
+                print(f"产物与快照不一致：{cf}（类目页缺失或过期）")
+                return 1
+        print(f"一致：{out}")
         return 0
 
-    target.parent.mkdir(parents=True, exist_ok=True)
+    # 清理陈旧产物后重建：已移出快照的商品/类目/政策页不再保留（storefront-static-hardening）。
+    for sub in ("p", "c", "pages"):
+        shutil.rmtree(out / sub, ignore_errors=True)
+    out.mkdir(parents=True, exist_ok=True)
     target.write_text(page, encoding="utf-8")
     # 单品页（change storefront-product-pages）：逐件写 p/<code>/index.html
     n_prod = 0
-    for p in snapshot.get("products") or []:
+    for p in products:
         code = str(p.get("productId") or "").strip()
         if not code:
             continue
-        pdir = Path(args.out) / "p" / code
+        if not _valid_ident(code):
+            print(f"跳过非法 productId：{code!r}")
+            continue
+        pdir = out / "p" / code
         pdir.mkdir(parents=True, exist_ok=True)
         (pdir / "index.html").write_text(render_product(snapshot, p), encoding="utf-8")
         n_prod += 1
     # 类目页（change storefront-category-pages）
-    cats: dict[str, list[dict]] = {}
-    for p in snapshot.get("products") or []:
-        cat = str(p.get("category") or "").strip()
-        if cat:
-            cats.setdefault(cat, []).append(p)
     for cat, items in cats.items():
-        cdir = Path(args.out) / "c" / _cat_slug(cat)
+        cdir = out / "c" / _cat_slug(cat)
         cdir.mkdir(parents=True, exist_ok=True)
         (cdir / "index.html").write_text(render_category(snapshot, cat, items),
                                          encoding="utf-8")
@@ -2168,12 +2331,12 @@ def main(argv: list[str] | None = None) -> int:
             text = str(prof.get(_POLICY_FIELD[slug]) or "").strip()
             if not text:
                 continue
-            pdir = Path(args.out) / "pages" / slug
+            pdir = out / "pages" / slug
             pdir.mkdir(parents=True, exist_ok=True)
             (pdir / "index.html").write_text(
                 render_shop_page(snapshot, slug, heading, text), encoding="utf-8")
             n_policy += 1
-    print(f"写入 {target}（{len(page)} 字节，{len(snapshot.get('products') or [])} 件商品，"
+    print(f"写入 {target}（{len(page)} 字节，{len(products)} 件商品，"
           f"单品页 {n_prod}，类目页 {len(cats)}，政策页 {n_policy}）")
     return 0
 

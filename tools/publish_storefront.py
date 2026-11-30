@@ -22,10 +22,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import urllib.error
 import urllib.request
+from xml.sax.saxutils import escape as _xml_escape
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -34,6 +36,8 @@ DEFAULT_TENANTS = FD_ERP / "shared" / "storefront-tenants.json"
 SNAP_DIR = FD_ERP / "shared" / "storefront-snapshots"
 SITE_ROOT = FD_ERP / "site" / "shop"
 PUBLISH_TARGET = "cheap1:/opt/fd/erp/site/shop/"
+#: 租户名拼进文件路径前的白名单（与 gen_storefront 同口径）。
+_IDENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def _load(path: Path) -> dict:
@@ -51,6 +55,8 @@ def _load(path: Path) -> dict:
         name = str(t.get("tenant") or "").strip()
         if not name:
             raise SystemExit(f"清单条目不合法：缺 tenant（{t!r}）")
+        if not _IDENT_RE.match(name):
+            raise SystemExit(f"清单条目不合法：tenant 名含非法字符（{name!r}）")
         if name in seen:
             raise SystemExit(f"清单重复租户：{name}")
         seen.add(name)
@@ -81,8 +87,23 @@ def collect(tenant: dict) -> tuple[bool, str]:
     return True, ""
 
 
+def _redirect_html(target: str) -> str:
+    """默认店入口：/shop/ 指向默认店（相对链接落到不存在的 /shop/p 是旧 bug）。"""
+    t = _xml_escape(target, {'"': "&quot;"})
+    return ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<link rel="canonical" href="{t}">'
+            f'<meta http-equiv="refresh" content="0;url={t}">'
+            f'<title>商店</title></head><body>'
+            f'<p>正在前往 <a href="{t}">{t}</a>…</p>'
+            f'<script>location.replace({json.dumps(target)});</script>'
+            '</body></html>\n')
+
+
 def generate(tenant: dict) -> tuple[bool, str]:
     name = str(tenant["tenant"])
+    if not _IDENT_RE.match(name):
+        return False, f"租户名非法（{name!r}）"
     snap = SNAP_DIR / f"{name}.json"
     out = SITE_ROOT / name
     out.mkdir(parents=True, exist_ok=True)
@@ -100,7 +121,8 @@ def generate(tenant: dict) -> tuple[bool, str]:
                            str(tenant.get("title") or name)), encoding="utf-8")
     if tenant.get("default"):
         SITE_ROOT.mkdir(parents=True, exist_ok=True)
-        (SITE_ROOT / "index.html").write_bytes((out / "index.html").read_bytes())
+        (SITE_ROOT / "index.html").write_text(
+            _redirect_html(f"/shop/{name}/"), encoding="utf-8")
     return True, ""
 
 
@@ -141,7 +163,7 @@ def write_sitemap(rows: list[dict], base_url: str) -> Path:
                     urls.append(f"{base}{r['url']}pages/{slug}/")
     from datetime import date as _date
     lm = _date.today().isoformat()
-    items = "".join(f"<url><loc>{u}</loc><lastmod>{lm}</lastmod></url>" for u in urls)
+    items = "".join(f"<url><loc>{_xml_escape(u)}</loc><lastmod>{lm}</lastmod></url>" for u in urls)
     body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
             f"{items}</urlset>\n")
@@ -313,7 +335,10 @@ def check_index(base_url: str, directory_url: str | None = None) -> int:
         status, ctype = _get(page_url)
         if status != 200 or "text/html" not in ctype:
             problems.append(f"{shop['tenant']}: 页面不可读（{status} {ctype or '无类型'}）")
-        pstatus, _ = _get(f"{base}/shop-api/shop/{shop['tenant']}/products")
+        pbase = str(shop.get("api_base") or "").rstrip("/")
+        purl = (f"{pbase}/shop/{shop['tenant']}/products" if pbase
+                else f"{base}/shop-api/shop/{shop['tenant']}/products")
+        pstatus, _ = _get(purl)
         if pstatus != 200:
             problems.append(f"{shop['tenant']}: 商品读面 {pstatus}")
         if directory_url:
@@ -362,6 +387,7 @@ def main(argv: list[str] | None = None) -> int:
             rows.append({"tenant": name,
                          "title": str(tenant.get("title") or name),
                          "url": f"/shop/{name}/",
+                         "api_base": str(tenant.get("api_base") or ""),
                          "categories": tenant.get("categories") or [],
                          "available": True})
         else:

@@ -76,6 +76,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"判不出：连不上 {url}——已写快照（available=false）到 {out}")
         return 2
 
+    if not body.get("ok") or not isinstance(body.get("data"), list):
+        err = (body.get("error") or {}).get("message") if isinstance(body, dict) else ""
+        record.update({"available": False, "products": [],
+                       "reason": f"店面读面返回不可用：{err or 'ok=false'}"})
+        out.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+        print(f"读面不可用（ok=false）——已写快照（available=false）到 {out}")
+        return 1
+
     # 付款指引（change: close-the-storefront-loop D4）：来自租户声明的收款方式，
     # 是买家付款前要读的公开投影；未声明 ⇒ available=false + 原因（不造默认账户）。
     pay_url = (f"{args.base_url.rstrip('/')}/shop/{args.tenant}"
