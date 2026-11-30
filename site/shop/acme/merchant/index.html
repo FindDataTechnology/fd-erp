@@ -912,6 +912,16 @@ color:var(--preview-paper);border-radius:2px;font-size:13px}
           });
           td.appendChild(no);
         }
+        if ((r.status || "approved") === "approved") {
+          var rp = document.createElement("button"); rp.type = "button"; rp.className = "ghost"; rp.textContent = "回复";
+          rp.addEventListener("click", function () {
+            var t = window.prompt("回复内容", r.merchant_reply || "");
+            if (t === null) return;
+            api("/merchant/reviews/" + encodeURIComponent(r.id) + "/reply",
+                { method: "POST", body: { text: t } }).then(function () { loadReviewsConsole(); });
+          });
+          td.appendChild(rp);
+        }
         var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.textContent = "删除";
         del.addEventListener("click", function () {
           api("/merchant/reviews/" + encodeURIComponent(r.id), { method: "DELETE" })
