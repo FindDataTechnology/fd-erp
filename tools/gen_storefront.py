@@ -1597,11 +1597,12 @@ def render_product(snapshot: dict, p: dict) -> str:
             var rp = document.createElement("p"); rp.className = "rev-reply";
             rp.textContent = "商家回复：" + it.merchant_reply; d.appendChild(rp);
           }
-          if (it.image) {
-            var im = document.createElement("img"); im.src = it.image; im.alt = "";
+          var imgs2 = it.images && it.images.length ? it.images : (it.image ? [it.image] : []);
+          imgs2.forEach(function (u) {
+            var im = document.createElement("img"); im.src = u; im.alt = "";
             im.loading = "lazy"; im.className = "rev-img"; im.referrerPolicy = "no-referrer";
             d.appendChild(im);
-          }
+          });
           box.appendChild(d);
         });
       }).catch(function () {});
@@ -1616,12 +1617,13 @@ def render_product(snapshot: dict, p: dict) -> str:
     fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
           + encodeURIComponent(code) + "/reviews", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ rating: rating, text: text, image: (($("pv-rev-img") || {}).value || "").trim() })
+      var imgs = (($("pv-rev-imgs") || {}).value || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+      body: JSON.stringify({ rating: rating, text: text, images: imgs, image: (imgs[0] || "") })
     }).then(function (r) { return r.json(); }).then(function (b) {
       if (!b.ok) { if (msg) msg.textContent = (b.error && b.error.message) || "提交失败"; return; }
       if (msg) msg.textContent = "已提交，谢谢！";
       if ($("pv-rev-t")) $("pv-rev-t").value = "";
-      if ($("pv-rev-img")) $("pv-rev-img").value = "";
+      if ($("pv-rev-imgs")) $("pv-rev-imgs").value = "";
       loadReviews();
     }).catch(function () { if (msg) msg.textContent = "网络错误"; });
   });
@@ -1709,8 +1711,8 @@ def render_product(snapshot: dict, p: dict) -> str:
         '<option>2</option><option>1</option></select>'
         '<label for="pv-rev-t">评价（可选）</label>'
         '<textarea id="pv-rev-t" rows="2" maxlength="500"></textarea>'
-        '<label for="pv-rev-img">图片 URL（可选）</label>'
-        '<input id="pv-rev-img" placeholder="https://… 或 /shop-api/…">'
+        '<label for="pv-rev-imgs">图片 URL（每行一个，最多 3）</label>'
+        '<textarea id="pv-rev-imgs" rows="2" placeholder="https://… 或 /shop-api/…"></textarea>'
         '<button type="submit">提交评价</button>'
         '<div id="pv-rev-msg" class="hint"></div></form></section>',
         rel_html,

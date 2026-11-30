@@ -64,7 +64,7 @@ SCRIPT = r"""
   var $ = function (id) { return document.getElementById(id); };
   var token = "";
   try { token = sessionStorage.getItem(TOKEN_KEY) || ""; } catch (e) { token = ""; }
-  var current = null;
+  var current = null, currentOrder = null;
   var catalog = {};   // 商品编码 → 名称（来自匿名读面，仅用于展示）
 
   function err(text) { $("err").textContent = text || ""; }
@@ -200,6 +200,7 @@ SCRIPT = r"""
       var body = pair[1];
       if (!body.ok) { err(body.error && body.error.message); return; }
       var d = body.data;
+      currentOrder = d;
       $("order-detail").hidden = false;
       $("det-ref").textContent = d.order_ref;
       $("det-state").textContent = (d.payment_state === "received" ? "已到账" : "待付款") +
@@ -927,7 +928,13 @@ SCRIPT = r"""
   }
   function recordRefund() {
     if (!current) return;
-    var amount = window.prompt("退款金额（已线下退回给买家）", "");
+    var remain = "";
+    if (currentOrder && currentOrder.amount_total != null) {
+      var r = (parseFloat(currentOrder.amount_total) || 0)
+        - (parseFloat(currentOrder.refunded_total) || 0);
+      remain = String(Math.max(0, Math.round(r * 100) / 100));
+    }
+    var amount = window.prompt("退款金额（已线下退回给买家）", remain);
     if (!amount) return;
     var proof = window.prompt("凭据引用（银行流水 / 转账回单号）", "");
     if (!proof) { err("退款登记必须填写凭据引用。"); return; }
