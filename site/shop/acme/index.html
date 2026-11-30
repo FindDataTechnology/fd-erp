@@ -47,6 +47,7 @@ white-space:nowrap;vertical-align:top;}
 .card .variants .vchip{margin-top:0;width:auto;font-size:12px;padding:3px 8px;
 border:1px solid var(--rule);border-radius:999px;background:none;color:var(--ink2);cursor:pointer;}
 .card .variants .vchip.is-sel{border-color:var(--accent);color:var(--accent);}
+.card .rating{display:block;font-size:12px;color:var(--accent);margin-top:2px;}
 .card .stock{display:block;font-size:12px;color:var(--ink3);margin-top:4px;}
 .gallery .main{width:100%;max-height:420px;object-fit:contain;display:block;
 background:color-mix(in srgb,var(--rule) 50%,var(--paper));}
@@ -57,6 +58,11 @@ background:none;cursor:pointer;flex:0 0 auto;}
 .gallery .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
 .pdetail{margin-top:20px;} .pdetail h2{font-size:22px;}
 .stock{font-size:13px;color:var(--ink3);margin-top:6px;}
+.promo-hint{margin:10px 0;padding:8px 12px;border:1px solid var(--accent);border-radius:3px;color:var(--accent);font-size:13px;}
+.reviews{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}
+.review{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}
+.review .rev-h{margin:0 0 2px;color:var(--accent);}
+.reviews textarea{width:100%;}
 .related{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}
 .related h2{font-size:17px;margin:0 0 10px;}
 .related ul{list-style:none;margin:0;padding:0;display:grid;
@@ -155,6 +161,7 @@ body.preset-market .cat{text-transform:uppercase;}
 <h1>示例商店</h1>
 <div class="sub"></div><span class="sub">数据期 2026-11-30</span>
 </header>
+<div class="promo-hint" id="promo-hint" hidden></div>
 <noscript><style>.js-only{display:none}</style><p class="note">本页需要启用脚本才能加入购物车、提交订单与查询订单；当前仍可查看商品与价格。请开启脚本后重试。</p></noscript>
 <script type="application/ld+json" id="itemlist-jsonld">{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": 1, "item": {"@type": "Product", "name": "矿泉水 550ml", "offers": {"@type": "Offer", "price": "128", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}}, {"@type": "ListItem", "position": 2, "item": {"@type": "Product", "name": "苏打水 380ml", "offers": {"@type": "Offer", "price": "66", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}}, {"@type": "ListItem", "position": 3, "item": {"@type": "Product", "name": "纸杯 200 只", "offers": {"@type": "Offer", "price": "299", "priceCurrency": "CNY", "availability": "https://schema.org/InStock"}}}]}</script>
 <div class="note" id="stale-note" hidden>当前显示的是缓存快照，可能不是最新价格；联网后将自动刷新。</div>
@@ -776,6 +783,20 @@ body.preset-market .cat{text-transform:uppercase;}
   var params = new URLSearchParams(location.search);
   var deepRef = (params.get("order") || "").trim();
   if (REF_RE.test(deepRef)) queryOrder(deepRef);
+
+  // 公开满减提示
+  if (API && tenant) {
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/promotions", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        var el = document.getElementById("promo-hint");
+        if (!el || !b || !b.ok) return;
+        var ps = b.data.promos || [];
+        if (!ps.length) return;
+        el.textContent = "优惠：" + ps.map(function (p) { return "满 " + p.threshold + " 减 " + p.reduce; }).join("；");
+        el.hidden = false;
+      }).catch(function () {});
+  }
 
   // ---- 加载时以 live 读面自更新（价格/变体/可售/下架）----
   // 静态产物只是外壳：价格准确性不依赖发布。失败保留快照并标注，不清页。
