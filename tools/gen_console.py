@@ -235,7 +235,7 @@ SCRIPT = r"""
     try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
     api("/merchant/orders?limit=1").then(function (pair) {
       if (!pair[1].ok) { logout(true); return; }
-      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos();
+      show(true); $("token-input").value = ""; loadCatalog(); loadOrders(); loadTheme(); loadChanges(); loadFunnel(); loadCoupons(); loadStock(); loadPromos(); loadReviewsConsole();
     }).catch(function (e) { if (e.message !== "UNAUTHORIZED") err(String(e)); });
   }
 
@@ -638,6 +638,28 @@ SCRIPT = r"""
     });
   }
 
+  // ---- 评价管理 ----
+  function loadReviewsConsole() {
+    api("/merchant/reviews").then(function (pair) {
+      var b = pair[1], tb = $("rv-body"); if (!tb) return;
+      tb.textContent = "";
+      if (!b.ok) return;
+      (b.data.reviews || []).slice(-50).reverse().forEach(function (r) {
+        var tr = document.createElement("tr");
+        [r.product_code, "★" + r.rating, r.text || "", String(r.created_at).slice(0, 10)].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        var td = document.createElement("td"), btn = document.createElement("button");
+        btn.type = "button"; btn.className = "ghost"; btn.textContent = "删除";
+        btn.addEventListener("click", function () {
+          api("/merchant/reviews/" + encodeURIComponent(r.id), { method: "DELETE" })
+            .then(function () { loadReviewsConsole(); });
+        });
+        td.appendChild(btn); tr.appendChild(td); tb.appendChild(tr);
+      });
+    }).catch(function () {});
+  }
+
   function exportCsv() {
     var q = ($("orders-q").value || "").trim().toLowerCase();
     var filter = $("orders-filter").value;
@@ -985,6 +1007,14 @@ def render(tenant: str, api_base: str, title: str) -> str:
     <table><thead><tr><th scope="col">满</th><th scope="col">减</th>
       <th scope="col">有效期至</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
       <tbody id="pr-body"></tbody></table>
+  </section>
+
+  <section class="card" id="reviews-card">
+    <h2>评价</h2>
+    <p class="hint">买家评价自动通过；可删除不当评价。</p>
+    <table><thead><tr><th scope="col">商品</th><th scope="col">评分</th>
+      <th scope="col">内容</th><th scope="col">时间</th><th scope="col">操作</th></tr></thead>
+      <tbody id="rv-body"></tbody></table>
   </section>
 
   <section class="card" id="order-detail" hidden>

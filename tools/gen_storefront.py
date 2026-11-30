@@ -132,6 +132,7 @@ white-space:nowrap;vertical-align:top;}}
 .card .variants .vchip{{margin-top:0;width:auto;font-size:12px;padding:3px 8px;
 border:1px solid var(--rule);border-radius:999px;background:none;color:var(--ink2);cursor:pointer;}}
 .card .variants .vchip.is-sel{{border-color:var(--accent);color:var(--accent);}}
+.card .rating{{display:block;font-size:12px;color:var(--accent);margin-top:2px;}}
 .card .stock{{display:block;font-size:12px;color:var(--ink3);margin-top:4px;}}
 .gallery .main{{width:100%;max-height:420px;object-fit:contain;display:block;
 background:color-mix(in srgb,var(--rule) 50%,var(--paper));}}
@@ -142,6 +143,11 @@ background:none;cursor:pointer;flex:0 0 auto;}}
 .gallery .thumb img{{width:100%;height:100%;object-fit:cover;display:block;}}
 .pdetail{{margin-top:20px;}} .pdetail h2{{font-size:22px;}}
 .stock{{font-size:13px;color:var(--ink3);margin-top:6px;}}
+.promo-hint{{margin:10px 0;padding:8px 12px;border:1px solid var(--accent);border-radius:3px;color:var(--accent);font-size:13px;}}
+.reviews{{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px;}}
+.review{{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}}
+.review .rev-h{{margin:0 0 2px;color:var(--accent);}}
+.reviews textarea{{width:100%;}}
 .related{{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px;}}
 .related h2{{font-size:17px;margin:0 0 10px;}}
 .related ul{{list-style:none;margin:0;padding:0;display:grid;
@@ -293,7 +299,8 @@ def _products_section(products: list[dict], api_base: str) -> str:
         variants = p.get("variants") or []
         out.append(f'<div class="body"><h2><a href="p/{code}/">'
                    f'{_esc(p.get("title"))}</a></h2>'
-                   f'<span class="cat">{_esc(p.get("category"))}</span>')
+                   f'<span class="cat">{_esc(p.get("category"))}</span>'
+                   + (f'<span class="rating">★ {p["rating"]["avg"]}（{p["rating"]["count"]}）</span>' if (p.get("rating") or {}).get("count") else ""))
         if desc_html:
             out.append(f'<div class="desc">{desc_html}</div>')
         if isinstance(specs, dict) and specs:
@@ -942,6 +949,20 @@ def _page_script() -> str:
   var deepRef = (params.get("order") || "").trim();
   if (REF_RE.test(deepRef)) queryOrder(deepRef);
 
+  // 公开满减提示
+  if (API && tenant) {
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/promotions", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        var el = document.getElementById("promo-hint");
+        if (!el || !b || !b.ok) return;
+        var ps = b.data.promos || [];
+        if (!ps.length) return;
+        el.textContent = "优惠：" + ps.map(function (p) { return "满 " + p.threshold + " 减 " + p.reduce; }).join("；");
+        el.hidden = false;
+      }).catch(function () {});
+  }
+
   // ---- 加载时以 live 读面自更新（价格/变体/可售/下架）----
   // 静态产物只是外壳：价格准确性不依赖发布。失败保留快照并标注，不清页。
   function markStale() {
@@ -1193,6 +1214,7 @@ def render(snapshot: dict) -> str:
         f'<h1>{_esc(title)}</h1>',
         f'<div class="sub">{_esc(note)}</div>{as_of_line}',
         '</header>',
+        '<div class="promo-hint" id="promo-hint" hidden></div>',
         noscript_note,
         f'<script type="application/ld+json" id="itemlist-jsonld">{jsonld}</script>',
         '<div class="note" id="stale-note" hidden>当前显示的是缓存快照，可能不是最新价格；'
@@ -1432,6 +1454,79 @@ def render_product(snapshot: dict, p: dict) -> str:
 })();
 </script>"""
 
+    script2 = r"""
+<script>
+(function () {
+  var API = document.body.dataset.api || "", tenant = document.body.dataset.tenant || "";
+  var code = document.body.dataset.product || "";
+  var $ = function (id) { return document.getElementById(id); };
+  function loadPromos() {
+    if (!API || !tenant) return;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/promotions", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        var el = $("pv-promos"); if (!el || !b || !b.ok) return;
+        var ps = b.data.promos || [];
+        if (!ps.length) return;
+        el.textContent = "优惠：" + ps.map(function (p) {
+          return "满 " + p.threshold + " 减 " + p.reduce;
+        }).join("；");
+        el.hidden = false;
+      }).catch(function () {});
+  }
+  function loadReviews() {
+    if (!API || !tenant) return;
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
+          + encodeURIComponent(code) + "/reviews", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (b) {
+        if (!b || !b.ok) return;
+        var items = b.data.items || [], box = $("pv-rev-list");
+        var sum = b.data.summary || {};
+        var rt = $("pv-rating");
+        if (sum.count) {
+          if (!rt) {
+            rt = document.createElement("span"); rt.id = "pv-rating"; rt.className = "rating";
+            var h2 = document.querySelector(".pdetail h2");
+            if (h2 && h2.parentNode) h2.parentNode.insertBefore(rt, h2.nextSibling);
+          }
+          rt.textContent = sum.avg + "（" + sum.count + " 条评价）";
+        }
+        if (!box) return;
+        box.className = "";
+        box.textContent = "";
+        if (!items.length) { box.className = "hint"; box.textContent = "暂无评价"; return; }
+        items.slice(-20).reverse().forEach(function (it) {
+          var d = document.createElement("div"); d.className = "review";
+          var h = document.createElement("p"); h.className = "rev-h";
+          h.textContent = "★".repeat(it.rating) + " " + String(it.created_at).slice(0, 10);
+          d.appendChild(h);
+          if (it.text) { var p = document.createElement("p"); p.textContent = it.text; d.appendChild(p); }
+          box.appendChild(d);
+        });
+      }).catch(function () {});
+  }
+  var rf = $("pv-rev-form");
+  if (rf) rf.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var msg = $("pv-rev-msg");
+    var rating = parseInt(($("pv-rev-r") || {}).value || "0", 10);
+    var text = (($("pv-rev-t") || {}).value || "").trim();
+    if (!API || !tenant) { if (msg) msg.textContent = "未配置接口"; return; }
+    fetch(API + "/shop/" + encodeURIComponent(tenant) + "/products/"
+          + encodeURIComponent(code) + "/reviews", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ rating: rating, text: text })
+    }).then(function (r) { return r.json(); }).then(function (b) {
+      if (!b.ok) { if (msg) msg.textContent = (b.error && b.error.message) || "提交失败"; return; }
+      if (msg) msg.textContent = "已提交，谢谢！";
+      if ($("pv-rev-t")) $("pv-rev-t").value = "";
+      loadReviews();
+    }).catch(function () { if (msg) msg.textContent = "网络错误"; });
+  });
+  loadPromos(); loadReviews();
+})();
+</script>"""
     ld = _product_ld(p, site_base)
     # 相关推荐：同店其他在售商品（最多 6），链到各自单品页
     others = [x for x in (snapshot.get("products") or [])
@@ -1463,7 +1558,10 @@ def render_product(snapshot: dict, p: dict) -> str:
         f'<header><h1><a href="/shop/{_esc(tenant)}/">{_esc(title)}</a></h1>'
         f'<div class="sub"><a href="/shop/{_esc(tenant)}/">← 返回店铺</a></div></header>',
         gallery,
+        '<div class="promo-hint" id="pv-promos" hidden></div>',
         f'<section class="pdetail"><h2>{ptitle}</h2>',
+        (f'<span class="rating" id="pv-rating">{p["rating"]["avg"]}' 
+         f'（{p["rating"]["count"]} 条评价）</span>' if (p.get('rating') or {}).get('count') else ''),
         (f'<div class="desc">{desc_html}</div>' if desc_html else ""),
         specs_html,
         f'<div class="price" id="pv-price">{_esc(p.get("unit_price"))} '
@@ -1471,9 +1569,17 @@ def render_product(snapshot: dict, p: dict) -> str:
         stock_line,
         '</section>',
         form,
+        '<section class="reviews"><h2>评价</h2><div id="pv-rev-list" class="hint">暂无评价</div>'
+        '<form id="pv-rev-form"><label for="pv-rev-r">评分</label>'
+        '<select id="pv-rev-r"><option>5</option><option>4</option><option>3</option>'
+        '<option>2</option><option>1</option></select>'
+        '<label for="pv-rev-t">评价（可选）</label>'
+        '<textarea id="pv-rev-t" rows="2" maxlength="500"></textarea>'
+        '<button type="submit">提交评价</button>'
+        '<div id="pv-rev-msg" class="hint"></div></form></section>',
         rel_html,
         '<div class="note">本页为静态快照 + 加载时自更新；下单经同一 API，价格以服务端为准。</div>',
-        '</div>', script,
+        '</div>', script, script2,
         '</body></html>',
     ])
     return nl + "\n"
