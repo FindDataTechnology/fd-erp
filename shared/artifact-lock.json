@@ -3,7 +3,7 @@
  "note": "生成物指纹。gen_erp_docs.py 写入，check_all.py 校验；手改生成物会在这里露馅。",
  "artifacts": {
   "README.md": "31743b61a8bcfdb9f421c5b4f20680d0fdd5d28fa4fc6f87eeab13d3a848cc49",
-  "site/en/index.html": "8dd69f52789ad6d2ca31a85d15f8c543c1c45a72465d3432d88f7ebcc9f136d7",
-  "site/index.html": "17a011210d3ef3b6ae199ee282bdb8d596b5755244bd54faa274121fc2065ec6"
+  "site/en/index.html": "364e48286ce010bb5433e44f2474ed04e12075223d84af2eccea86a7e70235fb",
+  "site/index.html": "645ca383c86ee67e98d7b5efd453035dd0a1eb8320f9555e7b3e12843a1dc3fa"
  }
 }
