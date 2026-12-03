@@ -7,13 +7,14 @@
       "templates 的 KernelClient 协议（编排面纪律：谁必须盖、谁故意不盖）",
       "templates 的 McpKernelClient（传输面覆盖度，37/37，含 decide_event 与期间五工具）",
       "api 的 InProcessKernelClient（REST 面同进程形态的覆盖度与参数纪律）",
-      "上述类的调用点参数扫描（transport_param_scan）"
+      "上述类的调用点参数扫描（transport_param_scan）",
+      "替身 InProcessKernelClient 的返回信封（STANDIN_ENVELOPE_DRIFT：缺 data/分页键即红）"
     ],
     "does_not_cover": {
-      "what": "fd-erp-vertical-templates/tests/conftest.py 里的 InProcessKernelClient 测试替身",
-      "why": "它是测试夹具不是消费仓客户端，本闸按 repo/client 登记，扫不到测试目录。",
-      "risk": "**这条正是历史事故的所在地**：替身与真生产者的返回信封不同（`{\"proposals\": …}` vs 内核 `paginate()` 的 `{data,total,…}`），而「按错的键名读」在所有单测里都绿、只有打到真内核才 500；confirm/list 两处信封已被手工对齐过一次、没有闸守着。",
-      "pending": "任务 3.2（单一共享包）本可根治，2026-11-17 裁决不做（判据「两仓测试仍全绿」在本机判不出：api 套件 125 passed / 288 errors，全是连不上测试库）。证据与差集见 archived change 的 tasks.md。3.2 真做之前，改本文件 `covers` 里任何一个类时，请一并人读那个替身。"
+      "what": "fd-erp-vertical-templates/tests/conftest.py 之外的普通测试文件（test_*.py 等）",
+      "why": "一般测试文件不是客户端，判它没有意义。",
+      "risk": "",
+      "pending": ""
     }
   },
   "consumers": [
@@ -80,7 +81,8 @@
         "period_status": "关账不是行业垂直能力：期间台账/落账闸/快照都在内核，模板层只把日期源切到业务日期（dates.entry_date），不代任何一方关账或重开",
         "period_report": "关账不是行业垂直能力：期间台账/落账闸/快照都在内核，模板层只把日期源切到业务日期（dates.entry_date），不代任何一方关账或重开",
         "list_periods": "关账不是行业垂直能力：期间台账/落账闸/快照都在内核，模板层只把日期源切到业务日期（dates.entry_date），不代任何一方关账或重开"
-      }
+      },
+      "coverage_boundary_note": null
     },
     {
       "repo": "fd-erp-vertical-api",
@@ -130,6 +132,15 @@
         "list_posting_rules": "规则清单查询由运维侧使用，模板层不列规则",
         "list_posting_gaps": "待补挂账清单由内核巡检面消费；模板层不读该清单"
       }
+    },
+    {
+      "repo": "fd-erp-vertical-templates",
+      "role": "test-standin",
+      "client": "fd-erp-vertical-templates/tests/conftest.py",
+      "classes": [
+        "InProcessKernelClient"
+      ],
+      "note": "模板层 10000+ 单测真正跑的内核替身。它不是消费仓客户端，不参与覆盖/参数那几档；只判一件事：它每个工具 return 的键集必须 ⊆ 真生产者经 MCP 的信封（result.paginate 的 data/total/offset/limit/truncated，或该工具自己的 dict 字面量）。2026-12-03 立：此前闸的 /tests/ 跳过使它从未被判定，而它与真内核的信封不一致（list_proposals 返回 proposals 而非 data），单测绿是被消费者 `out.get('proposals') or out.get('data')` 兜底兜住的。"
     }
   ],
   "transport_param_scan": {

@@ -191,15 +191,112 @@ def callsite_unknown_kwargs(scan: dict, kernel: dict[str, dict]) -> list[dict]:
     return hits
 
 
+def _dict_keys(node: ast.AST) -> list[str] | None:
+    """Dict literal's constant keys; None if the value is not a dict literal."""
+    if not isinstance(node, ast.Dict):
+        return None
+    return [k.value for k in node.keys if isinstance(k, ast.Constant)]
+
+
+def paginate_envelope() -> list[str]:
+    """The keys `result.paginate()` returns — read from source, not restated."""
+    p = ROOT / "fd-erp-ledger-mcp" / "fd_erp_ledger_mcp" / "result.py"
+    tree = ast.parse(p.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "paginate":
+            for sub in ast.walk(node):
+                if isinstance(sub, (ast.Assign, ast.AnnAssign)):
+                    keys = _dict_keys(sub.value)
+                    if keys and "data" in keys:
+                        return keys
+    raise SystemExit("result.paginate() 的返回键集读不出——判不出")
+
+
+def kernel_envelopes() -> dict[str, list[str]]:
+    """每个内核工具经 MCP 的返回键集；判不出的工具不出现在结果里（不猜）。"""
+    p = ROOT / "fd-erp-ledger-mcp" / "fd_erp_ledger_mcp" / "tools.py"
+    tree = ast.parse(p.read_text(encoding="utf-8"))
+    page = paginate_envelope()
+    out: dict[str, list[str]] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for sub in ast.walk(node):
+            if not isinstance(sub, ast.Return) or sub.value is None:
+                continue
+            v = sub.value
+            if isinstance(v, ast.Call) and getattr(v.func, "id", None) == "paginate":
+                out[node.name] = page
+            else:
+                keys = _dict_keys(v)
+                if keys:
+                    out[node.name] = keys
+    return out
+
+
+def client_return_keys(rel_path: str, classes: list[str]) -> dict[str, list[str]]:
+    """替身类每个方法 return 的 dict 字面量键集（委托调用返回的判不出，不出现）。"""
+    p = ROOT / rel_path
+    tree = ast.parse(p.read_text(encoding="utf-8"))
+    out: dict[str, list[str]] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.ClassDef) or node.name not in classes:
+            continue
+        for item in node.body:
+            if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for sub in ast.walk(item):
+                if isinstance(sub, ast.Return) and sub.value is not None:
+                    keys = _dict_keys(sub.value)
+                    if keys:
+                        out[item.name] = keys
+    return out
+
+
+def standin_envelope_drift(consumer: dict, kernel_env: dict[str, list[str]],
+                           tool_set: set[str]) -> list[dict]:
+    """替身返回的信封必须 ⊆ 真生产者经 MCP 的信封（多出的键不算错，缺的算）。"""
+    repo = consumer["repo"]
+    rel = consumer["client"]
+    standin = client_return_keys(rel, consumer["classes"])
+    hits: list[dict] = []
+    for tool, keys in sorted(standin.items()):
+        if tool not in tool_set:
+            hits.append({"code": "STANDIN_ENVELOPE_DRIFT", "repo": repo,
+                         "message": f"{rel} 的 {tool} 返回信封，但工具面没有该工具"})
+            continue
+        real = kernel_env.get(tool)
+        if real is None:
+            continue  # 真信封判不出：不猜（委托返回的工具不判）
+        missing = sorted(set(real) - set(keys))
+        if missing:
+            hits.append({
+                "code": "STANDIN_ENVELOPE_DRIFT", "repo": repo,
+                "message": (f"{rel} 的 {tool} 缺真信封键 {missing}"
+                            f"（真 {real} / 替身 {keys}）—— 测试会绿，"
+                            f"因为消费者按别的键兜底；生产读 data 会拿到空"),
+            })
+    return hits
+
+
 def check() -> dict:
     tools = surface_tools()
     tool_set = set(tools)
     kernel = kernel_tool_params()
     contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
+    kernel_env = kernel_envelopes()
     violations: list[dict] = []
     rows: list[dict] = []
 
     for consumer in contract["consumers"]:
+        is_standin = consumer.get("role") == "test-standin"
+        if is_standin:
+            # 测试替身只判信封，不参与覆盖/参数那几档：它不是消费仓客户端，
+            # 声明覆盖面对它没有意义（它的方法集由模板测试实际用到什么决定）。
+            violations.extend(standin_envelope_drift(consumer, kernel_env, tool_set))
+            rows.append({"repo": consumer["repo"], "covered": 0, "absent": 0,
+                         "surface": len(tool_set), "transport": None})
+            continue
         repo = consumer["repo"]
         methods = client_methods(consumer["client"], consumer["classes"])
         actual: set[str] = set()
