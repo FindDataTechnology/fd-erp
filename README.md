@@ -172,6 +172,14 @@ ERP 是**板块**，一十百千万 ladder 之外，与营销/客服台板块同
 - 两组数字**分别报，不相加**：同租户内事实不设板块墙（可按 `producer` 过滤读），但「营销生产了多少」与「ERP 生产了多少」是两个问题，合并会把一个板块的沉默读成另一个板块的产量。
 <!-- claim-gate:end:marketing-producers -->
 
+## 7.5 process-provider 能力投影
+
+`tools/process_provider_projection.py` 把本仓 REST 面投影为 capability node
+（`unify-data-provider-plane` 5.1-5.3）：先跑 `check_rest_surface.py` 对拍闸，
+红了就零输出；绿了按契约表逐端点产 `erp.<method>.<path>` 索引（含
+`required_scopes`，取自实现的 `se_route(...)`），**不复制任何 ERP 数据**。
+`authorize()` 消费 `fd-capability-catalog` 的三层求交，缺 scope 时在调用前拒绝。
+
 ## 8. 待办（结构性）
 
 - [ ] 为 ERP 建独立 openspec 根，或将 58 条 erp-*/ecommerce-* 规格（2026-11-17 实测 54+4；「19 条」在机器可读产物里没有出处）迁出全仓共用根。**2026-11-17 已裁决本次不迁**：CLI 1.12 有 `openspec store` 官方通道，真要迁走 store 而不搬目录，前置与影响清单见 `reports/spec-root-migration-impact.md`
