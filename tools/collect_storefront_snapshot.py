@@ -55,11 +55,28 @@ def main(argv: list[str] | None = None) -> int:
         print(f"判不出：未配置 STOREFRONT_API_BASE——已写快照（available=false）到 {out}")
         return 2
 
-    url = (f"{args.base_url.rstrip('/')}/shop/{args.tenant}/products"
-           "?limit=500")
+    base_products = f"{args.base_url.rstrip('/')}/shop/{args.tenant}/products"
+    # 翻页取尽：读面单页上限 500，商品多于 500 时单次取会静默丢后续页。循环 offset
+    # 直到 truncated=false，并与读面 total 对账；取不完全在快照里照实记录。
+    url = base_products + "?limit=500&offset=0"
     try:
-        with urllib.request.urlopen(url, timeout=20) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+        page = json.loads(urllib.request.urlopen(url, timeout=20).read().decode("utf-8"))
+        all_rows = list(page.get("data") or [])
+        declared_total = page.get("total")
+        offset = 500
+        while page.get("truncated") and len(all_rows) < 20000:
+            page = json.loads(urllib.request.urlopen(
+                base_products + f"?limit=500&offset={offset}", timeout=20
+            ).read().decode("utf-8"))
+            chunk = page.get("data") or []
+            if not chunk:
+                break
+            all_rows.extend(chunk)
+            offset += 500
+        body = {**page, "data": all_rows}
+        if isinstance(declared_total, int) and len(all_rows) != declared_total:
+            body["_reconcile_note"] = (
+                f"翻页取到 {len(all_rows)} 件，读面声明 total={declared_total}")
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:300]
         record.update({"available": False, "products": [],
@@ -137,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
         ],
         "channel": body.get("channel"),
         "caliber_note": body.get("caliber_note"),
+        **({"reconcile_note": body["_reconcile_note"]}
+           if body.get("_reconcile_note") else {}),
     })
     if not products:
         record["reason"] = ("该渠道当前没有已上架且有零售价的商品"
