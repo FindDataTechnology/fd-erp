@@ -3,11 +3,14 @@
   "note": "REST 读端点的 MCP 归属声明。加一个 REST GET 端点就要在这里给它一个归属：要么写进 covers（已有对应 MCP 读工具，工具面见 fd-erp-vertical-api/tool-surface.json），要么写进 frontend-only 并给出「为什么 agent 不需要看见它」的理由。沉默不是归属。change: fix-invoice-read-mcp-parity 2.x。",
   "covers": [
     "/erp/supply-chain/v1/se/invoice-requests",
+    "/erp/supply-chain/v1/ue/invoice-requests",
     "/erp/supply-chain/v1/fi/invoices",
     "/erp/supply-chain/v1/fi/invoices/deduction",
     "/erp/supply-chain/v1/fi/invoices/reconciliation",
     "/erp/supply-chain/v1/fi/reports/invoice-summary",
     "/erp/supply-chain/v1/fi/invoices/{number}"
   ],
-  "frontend-only": {}
+  "frontend-only": {
+    "/erp/supply-chain/v1/sp/invoices": "供应商上传影像件的历史与核验进度：依赖供应商页面集身份与文件服务上下文，是上传车道不是发票台账读面；账本读面由 fi/invoices 覆盖"
+  }
 }
