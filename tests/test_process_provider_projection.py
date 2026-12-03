@@ -117,3 +117,18 @@ def test_capability_itself_must_be_in_the_intersection():
     pack = Scope.of(["erp.get./erp/x"])
     auth = mod.authorize(entry, agent_scope=agent, owner_scope=owner, pack_scope=pack)
     assert not auth.allowed
+
+
+def test_projection_writes_capability_nodes_into_catalog(api, monkeypatch, tmp_path):
+    from fd_capability_catalog.adapter import build_kernel
+
+    mod = _load()
+    monkeypatch.setattr(mod, "load_gate", lambda: FakeGate())
+    entries, problems = mod.project(api, api)
+    assert problems == []
+    db = str(tmp_path / "catalog.db")
+    out = mod.write_to_catalog(entries, db, "org:finddata")
+    assert out["by_kind"] == {"capability": 1}
+    units = build_kernel(db).live_units(scope_id="org:finddata")
+    assert units[0].kind == "capability"
+    assert units[0].attrs["required_scopes"] == ["crm.read"]

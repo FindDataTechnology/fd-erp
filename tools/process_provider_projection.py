@@ -168,13 +168,31 @@ def invoke(entry: dict, call: Callable[[], object], *, agent_scope, owner_scope,
     return call()
 
 
+def write_to_catalog(entries: list[dict], db_path: str, scope_id: str) -> dict:
+    """Write the index entries into a capability-catalog DB (no data body)."""
+    from fd_capability_catalog.adapter import build_kernel
+    from fd_capability_catalog.projector import project as project_entries
+    from fd_capability_catalog.source_process import ProcessCapabilitySource
+
+    report = project_entries(build_kernel(db_path), [ProcessCapabilitySource(entries)],
+                             scope_id=scope_id)
+    return {"written": report.written, "by_kind": report.by_kind,
+            "failures": report.failures}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Project ERP REST face to capability nodes")
     ap.add_argument("--api-dir", default=str(DEFAULT_API_DIR))
     ap.add_argument("--pagesets-dir", default=str(DEFAULT_PAGESETS_DIR))
+    ap.add_argument("--catalog-db", default=None,
+                    help="write the entries into this capability-catalog DB")
+    ap.add_argument("--scope", default="org:finddata")
     args = ap.parse_args(argv)
     entries, problems = project(Path(args.api_dir), Path(args.pagesets_dir))
-    print(json.dumps({"capabilities": entries, "problems": problems}, ensure_ascii=False, indent=2))
+    out: dict = {"capabilities": entries, "problems": problems}
+    if args.catalog_db and not problems:
+        out["catalog"] = write_to_catalog(entries, args.catalog_db, args.scope)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0 if not problems else 1
 
 
