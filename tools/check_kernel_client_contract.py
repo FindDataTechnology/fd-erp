@@ -22,6 +22,11 @@
      三档的例外全部声明在 `transport.param_policy`（`tenant_id` 构造时绑定、
      `*_by` 由内核默认值填）。**没有声明就是缺陷**——这条纪律与 `intentionally_absent`
      一致：说不出理由的缺口一律红。
+  6. **替身信封**（2026-12 补）：tests/ 里按类名约定（`*StubKernel` /
+     `*InProcessKernelClient`）自动发现的替身，其每个工具方法 return 的 dict 键集
+     必须覆盖真生产者经 MCP 的信封（`STANDIN_ENVELOPE_DRIFT`）。替身少一个 `data`
+     而消费者按别的键兜底时，测试全绿、生产读 `data` 拿到空。登记表证明不了「没漏」，
+     类名约定能——所以发现不依赖登记。
 
 用法：
   python3 fd-erp/tools/check_kernel_client_contract.py
@@ -234,6 +239,35 @@ def kernel_envelopes() -> dict[str, list[str]]:
     return out
 
 
+# 替身按类名约定自动发现：`tests/**/*.py` 里 `*StubKernel` / `*InProcessKernelClient`
+# 的类无需登记。登记表只能证明「登记的那几个是对的」，证明不了「有没有漏」——
+# 而漏掉的替身正是测试绿、生产读 `data` 拿到空的那一类。
+STANDIN_NAME_SUFFIXES = ("StubKernel", "InProcessKernelClient")
+
+
+def discover_standins(repos: list[str]) -> tuple[list[dict], list[dict]]:
+    """按类名约定发现 tests/ 下的替身。返回 (替身列表, 解析失败违规)。"""
+    found: list[dict] = []
+    errors: list[dict] = []
+    for repo in repos:
+        base = ROOT / repo / "tests"
+        if not base.is_dir():
+            continue
+        for py in sorted(base.rglob("*.py")):
+            rel = str(py.relative_to(ROOT))
+            try:
+                tree = ast.parse(py.read_text(encoding="utf-8"))
+            except SyntaxError as exc:
+                errors.append({"code": "STANDIN_PARSE_ERROR", "repo": repo,
+                               "message": f"{rel} 解析失败，替身发现被跳过：{exc}"})
+                continue
+            for node in tree.body:
+                if (isinstance(node, ast.ClassDef)
+                        and node.name.endswith(STANDIN_NAME_SUFFIXES)):
+                    found.append({"repo": repo, "client": rel, "classes": [node.name]})
+    return found, errors
+
+
 def client_return_keys(rel_path: str, classes: list[str]) -> dict[str, list[str]]:
     """替身类每个方法 return 的 dict 字面量键集（委托调用返回的判不出，不出现）。"""
     p = ROOT / rel_path
@@ -258,12 +292,14 @@ def standin_envelope_drift(consumer: dict, kernel_env: dict[str, list[str]],
     """替身返回的信封必须 ⊆ 真生产者经 MCP 的信封（多出的键不算错，缺的算）。"""
     repo = consumer["repo"]
     rel = consumer["client"]
-    standin = client_return_keys(rel, consumer["classes"])
+    classes = consumer["classes"]
+    where = f"{rel} 的 {classes[0]}" if len(classes) == 1 else f"{rel} 的 {classes}"
+    standin = client_return_keys(rel, classes)
     hits: list[dict] = []
     for tool, keys in sorted(standin.items()):
         if tool not in tool_set:
             hits.append({"code": "STANDIN_ENVELOPE_DRIFT", "repo": repo,
-                         "message": f"{rel} 的 {tool} 返回信封，但工具面没有该工具"})
+                         "message": f"{where}.{tool} 返回信封，但工具面没有该工具"})
             continue
         real = kernel_env.get(tool)
         if real is None:
@@ -272,7 +308,7 @@ def standin_envelope_drift(consumer: dict, kernel_env: dict[str, list[str]],
         if missing:
             hits.append({
                 "code": "STANDIN_ENVELOPE_DRIFT", "repo": repo,
-                "message": (f"{rel} 的 {tool} 缺真信封键 {missing}"
+                "message": (f"{where}.{tool} 缺真信封键 {missing}"
                             f"（真 {real} / 替身 {keys}）—— 测试会绿，"
                             f"因为消费者按别的键兜底；生产读 data 会拿到空"),
             })
@@ -448,13 +484,33 @@ def check() -> dict:
             "transport": len(transport_actual & tool_set) if transport_classes else None,
         })
 
-    # ⑦ 调用点：内核客户端接收者上传了内核没有的关键字（跨仓，只扫一次）
+    # ⑦ 替身自动发现：登记表只能证明「登记的那几个对」，证明不了「有没有漏」。
+    # 类名约定（`*StubKernel` / `*InProcessKernelClient`）使新增替身无需登记也被判。
+    registered = {
+        (c["repo"], c["client"], tuple(sorted(c["classes"])))
+        for c in contract["consumers"] if c.get("role") == "test-standin"
+    }
+    discovered, parse_errors = discover_standins(
+        sorted({c["repo"] for c in contract["consumers"]}))
+    violations.extend(parse_errors)
+    unregistered = 0
+    for standin in discovered:
+        key = (standin["repo"], standin["client"],
+               tuple(sorted(standin["classes"])))
+        if key in registered:
+            continue
+        unregistered += 1
+        violations.extend(standin_envelope_drift(standin, kernel_env, tool_set))
+
+    # ⑧ 调用点：内核客户端接收者上传了内核没有的关键字（跨仓，只扫一次）
     scan = ((contract.get("transport_param_scan")) or {})
     if scan:
         violations.extend(callsite_unknown_kwargs(scan, kernel))
 
     return {"ok": not violations, "violations": violations, "rows": rows,
-            "surface": len(tool_set), "kernel_params": len(kernel)}
+            "surface": len(tool_set), "kernel_params": len(kernel),
+            "standins": {"discovered": len(discovered),
+                         "unregistered": unregistered}}
 
 
 def main() -> int:
@@ -472,6 +528,9 @@ def main() -> int:
                  if r.get("transport") is not None else "")
         print(f"  {r['repo']:<32} 覆盖 {r['covered']:>2}/{r['surface']}  "
               f"声明不覆盖 {r['absent']:>2}{extra}")
+    st = result["standins"]
+    print(f"  tests/ 替身：发现 {st['discovered']} 个（未登记 {st['unregistered']} 个，"
+          f"按类名约定纳入判据）")
     if result["ok"]:
         print("契约闸：通过（声明 = 实际，未覆盖项均有理由）")
         return 0

@@ -8,12 +8,12 @@
       "templates 的 McpKernelClient（传输面覆盖度，37/37，含 decide_event 与期间五工具）",
       "api 的 InProcessKernelClient（REST 面同进程形态的覆盖度与参数纪律）",
       "上述类的调用点参数扫描（transport_param_scan）",
-      "替身 InProcessKernelClient 的返回信封（STANDIN_ENVELOPE_DRIFT：缺 data/分页键即红）"
+      "替身的返回信封（STANDIN_ENVELOPE_DRIFT：缺 data/分页键即红）。按类名约定自动发现 tests/**/*.py 里的 *StubKernel / *InProcessKernelClient，新增替身无需登记"
     ],
     "does_not_cover": {
-      "what": "fd-erp-vertical-templates/tests/conftest.py 之外的普通测试文件（test_*.py 等）",
-      "why": "一般测试文件不是客户端，判它没有意义。",
-      "risk": "",
+      "what": "类名不符合约定的测试替身（如叫 FakeKernel / _Kernel 的）",
+      "why": "自动发现只认 *StubKernel / *InProcessKernelClient 两个后缀；这是约定能判的边界。",
+      "risk": "新替身若起别的名字会逃出判据。写替身时按约定命名，或在本文件登记为 test-standin。",
       "pending": ""
     }
   },
